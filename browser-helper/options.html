@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Monsieur Cuisine sign-in settings</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
+  label, input { display: block; }
+  input { box-sizing: border-box; width: 100%; margin: .5rem 0 1rem; padding: .5rem; }
+  input, button { font: inherit; }
+</style>
+<h1>Monsieur Cuisine sign-in</h1>
+<p>Enter the address shown in the Monsieur Cuisine setup dialog in Home Assistant. Include the port if present.</p>
+<form id="settings">
+  <label for="origin">Trusted Home Assistant address</label>
+  <input id="origin" type="url" placeholder="http://homeassistant.local:8123" required>
+  <button type="submit">Save address</button>
+</form>
+<p id="status" role="status"></p>
+<script type="module" src="options.js"></script>
+</html>

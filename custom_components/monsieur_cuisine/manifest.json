@@ -1,6 +1,7 @@
 {
   "domain": "monsieur_cuisine",
   "name": "Monsieur Cuisine (inoffiziell)",
+  "after_dependencies": ["frontend"],
   "codeowners": ["@MrVain74"],
   "config_flow": true,
   "documentation": "https://github.com/MrVain74/ha-monsieur-cuisine",

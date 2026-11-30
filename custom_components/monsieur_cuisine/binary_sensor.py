@@ -17,7 +17,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     live = daten[DATA_LIVE]
 
     entities: list[BinarySensorEntity] = [
-        McCloudConnection(coordinator, dev_id) for dev_id in coordinator.data["devices"]
+        McCloudConnection(coordinator, dev_id, live) for dev_id in coordinator.data["devices"]
     ]
     for dev_id, dev in coordinator.data["devices"].items():
         if LIVE_MODEL in (dev.get("modelName") or ""):
@@ -26,23 +26,39 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
 
 
 class McCloudConnection(McDeviceEntity, BinarySensorEntity):
-    """Ob das Gerät gerade mit der Hersteller-Cloud verbunden ist.
-
-    Hinweis: Der MC schaltet sich nach kurzer Zeit selbst ab – der Wert zeigt
-    eher "wurde gerade benutzt" als einen Dauerzustand.
-    """
+    """Latest connection evidence for this appliance."""
 
     _attr_translation_key = "cloud_connection"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(self, coordinator, device_id: str) -> None:
+    def __init__(self, coordinator, device_id: str, live) -> None:
         super().__init__(coordinator, device_id)
+        self._live = live
         self._attr_unique_id = f"{device_id}_cloud_connection"
 
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._live.async_add_listener(self.async_write_ha_state))
+
     @property
-    def is_on(self) -> bool:
-        return self.device.get("iotConnectionStatus") == "CONNECT"
+    def available(self) -> bool:
+        return super().available or self._device_id in self._live.data
+
+    @property
+    def is_on(self) -> bool | None:
+        return self._live.connection_state(self._device_id, self.device.get("iotConnectionStatus"),
+                                           self.coordinator.data.get("polled_at"))
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return {
+            "list_status": self.device.get("iotConnectionStatus"),
+            "list_polled_at": self.coordinator.data.get("polled_at"),
+            "last_usable_at": self._live.last_usable.get(self._device_id),
+            "telemetry_fresh": self._device_id in self._live.data,
+            "last_disconnect_at": self._live.disconnected_at.get(self._device_id),
+        }
 
 
 class McLivePreheat(McLiveEntity, BinarySensorEntity):

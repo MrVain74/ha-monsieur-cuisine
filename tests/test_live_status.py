@@ -423,7 +423,7 @@ def test_manueller_betrieb_ohne_rezeptfelder():
                                        "type": 2, "cookMode": 3, "recipeID": 0}))
     assert st.recipe_name is None
     assert st.recipe_image is None
-    assert st.recipe_id is None
+    assert st.recipe_id == 0
 
 
 def test_vorheizen_wird_uebernommen():

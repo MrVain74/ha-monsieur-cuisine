@@ -63,17 +63,19 @@ class Zaehler:
         self.aufrufe = []
         self.user_id = 42
 
-    async def login_with_code(self, session, code, verifier):
+    async def login_with_code(self, session, code, verifier, *, language, companion_app_id=None):
+        self.language = language
+        self.companion_app_id = companion_app_id
         self.aufrufe.append((code, verifier))
         return {"jwt": "JWT-NEU", "user": {"id": self.user_id, "displayName": "Georg"},
-                "companion_app_id": "APP", "lidl_refresh_token": "RT-NEU"}
+                "companion_app_id": companion_app_id or "NEW-APP", "lidl_refresh_token": "RT-NEU"}
 
 
 ZAEHLER = Zaehler()
 
 
 def _load_config_flow():
-    _stub("voluptuous", Schema=lambda *a, **k: None, Required=lambda *a, **k: None)
+    _stub("voluptuous", Schema=lambda *a, **k: None, Required=lambda *a, **k: None, In=lambda values: values)
     _stub("homeassistant")
     _stub("homeassistant.config_entries",
           ConfigFlow=FakeConfigFlow, ConfigFlowResult=dict, ConfigEntry=object)
@@ -205,6 +207,7 @@ def test_reauth_frischt_bestehenden_eintrag_auf_statt_neu_anzulegen():
     assert entry.data[CONST["CONF_LIDL_REFRESH_TOKEN"]] == "RT-NEU"
     # … der Companion-App-Wert bleibt erhalten, und der Eintrag wurde neu geladen.
     assert entry.data[CONST["CONF_COMPANION_APP_ID"]] == "APP"
+    assert ZAEHLER.companion_app_id == "APP"
     assert flow.hass.config_entries.reloaded == ["e1"]
     assert len(ZAEHLER.aufrufe) == 1
 
@@ -225,3 +228,36 @@ def test_reauth_mit_fremdem_konto_bricht_ab():
     # Eintrag unverändert, kein reload.
     assert entry.data[CONST["CONF_JWT"]] == "JWT-ALT"
     assert flow.hass.config_entries.reloaded == []
+
+
+def test_region_applies_to_sign_in_cloud_login_and_same_account_reconfiguration(monkeypatch):
+    sign_in = {}
+    def capture(pkce, **params):
+        sign_in.update(params)
+        return "https://accounts.lidl.com/connect/authorize"
+    monkeypatch.setitem(FLOW_NS, "authorize_url", capture)
+
+    async def run():
+        flow, entry = _reauth_flow()
+        flow.context["source"] = "reconfigure"
+        form = await flow.async_step_reconfigure()
+        assert form["step_id"] == "reconfigure"
+        assert flow._region == "DE"
+        await flow.async_step_reconfigure({"region": "CY"})
+        assert (sign_in["country"], sign_in["language"]) == ("CY", "en-CY")
+        pending = flow.hass.data[CONST["DOMAIN"]][CONST["DATA_FLOW_TOKENS"]][flow.flow_id]
+        assert pending[1] == "en-CY"
+        await flow.async_step_login({"code": "EXAMPLE"})
+        assert ZAEHLER.language == "en-US"
+        assert (await flow.async_step_finish())["reason"] == "reconfigure_successful"
+        assert entry.data["region"] == "CY"
+        assert flow.hass.config_entries.reloaded == ["e1"]
+
+        new_flow = FLOW_NS["McConfigFlow"]()
+        new_flow.hass, new_flow.context = flow.hass, {"source": "reauth", "entry_id": "e1"}
+        new_flow.flow_id = "repeat"
+        await new_flow.async_step_reauth(entry.data)
+        await new_flow.async_step_reauth_confirm({})
+        assert (sign_in["country"], sign_in["language"]) == ("CY", "en-CY")
+
+    asyncio.run(run())

@@ -34,7 +34,9 @@ KEY_ID = "351756051523999"
 
 
 class McAuthError(Exception):
-    pass
+    def __init__(self, message: str = "", status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass
@@ -67,7 +69,7 @@ def authorize_url(pkce: PkcePair, country: str = "DE", language: str = "de-DE",
         "redirect_uri": REDIRECT_URI, "scope": SCOPE,
         "code_challenge": pkce.challenge, "code_challenge_method": "S256",
         "state": state or pkce.state, "nonce": pkce.nonce,
-        "CountryCode": country, "Language": language,
+        "country_code": country, "language": language,
     }
     return f"{ACCOUNTS}/connect/authorize?" + urllib.parse.urlencode(q)
 
@@ -104,7 +106,7 @@ async def server_public_key(session: aiohttp.ClientSession) -> str:
 
 
 async def app_login(session: aiohttp.ClientSession, access_token: str, id_token: str,
-                    companion_app_id: str) -> dict:
+                    companion_app_id: str, *, language: str = "de-DE") -> dict:
     """Schritt 3: verschlüsselter Login → Tecpal-Sitzung.
 
     Gibt das entschlüsselte `data`-Objekt zurück: { accessToken (= JWT), user{…}, … }.
@@ -117,7 +119,7 @@ async def app_login(session: aiohttp.ClientSession, access_token: str, id_token:
     headers = {"content-type": "application/json", "accept": "application/json",
                "x-app-aes": x_app_aes, "x-key-id": KEY_ID, "x-encrypt-method": "AES",
                "x-request-id": str(uuid.uuid4()), "device-type": "iOS",
-               "appminorversion": "14204", "accept-language": "de-DE"}
+               "appminorversion": "14204", "accept-language": language}
     async with session.post(f"{API_BASE}/api/v2/users/login",
                             json={"payload": payload_b64, "iv": iv_b64}, headers=headers) as resp:
         enc = await resp.json(content_type=None)
@@ -132,14 +134,14 @@ async def app_login(session: aiohttp.ClientSession, access_token: str, id_token:
 
 
 async def login_with_code(session: aiohttp.ClientSession, code: str, verifier: str,
-                          companion_app_id: str | None = None) -> dict:
+                          companion_app_id: str | None = None, *, language: str = "de-DE") -> dict:
     """Kompletter Login ab dem `code` aus der Browser-Rückleitung.
 
     Gibt zurück: { jwt, user, companion_app_id, lidl_refresh_token }.
     """
     tok = await exchange_code(session, code, verifier)
     companion_app_id = companion_app_id or new_companion_app_id()
-    data = await app_login(session, tok["access_token"], tok["id_token"], companion_app_id)
+    data = await app_login(session, tok["access_token"], tok["id_token"], companion_app_id, language=language)
     return {
         "jwt": data["accessToken"],
         "user": data.get("user", {}),
@@ -154,10 +156,16 @@ async def refresh_jwt(session: aiohttp.ClientSession, jwt: str) -> str:
                "x-request-id": str(uuid.uuid4())}
     async with session.post(f"{API_BASE}/api/v1/token/refresh",
                             json={"jwt": jwt}, headers=headers) as resp:
-        body = await resp.json(content_type=None)
-    new = body.get("jwt") or (body.get("data") or {}).get("jwt")
+        try:
+            body = await resp.json(content_type=None)
+        except ValueError:
+            # A gateway error page is not JSON; its status still decides between outage and refusal.
+            body = None
+    body = body if isinstance(body, dict) else {}
+    data = body.get("data")
+    new = body.get("jwt") or (data.get("jwt") if isinstance(data, dict) else None)
     if resp.status != 200 or not new:
-        raise McAuthError(f"JWT-Refresh fehlgeschlagen: {resp.status} {body}")
+        raise McAuthError(f"JWT refresh failed: HTTP {resp.status}, code {body.get('code')}", resp.status)
     return new
 
 

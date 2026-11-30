@@ -4,8 +4,8 @@
 
 > **Inoffiziell.** Keine Verbindung zu Lidl, SilverCrest oder Tecpal. Die
 > Integration nutzt die undokumentierte Cloud-Schnittstelle der Monsieur-Cuisine-App.
-> Sie **liest** Status- und Kontodaten und **schreibt Rezepte nur ins eigene
-> Konto** – sie sendet **keine** Steuerbefehle ans Gerät.
+> Sie liest Status- und Kontodaten und importiert Rezepte ins eigene Konto.
+> Ein über seinen QR-Code gekoppelter Smart kann ein Katalogrezept zur Bestätigung anzeigen.
 
 Diese Seite beschreibt, wie die Integration arbeitet. Für die Einrichtung
 siehe [`EINRICHTUNG.md`](EINRICHTUNG.md), für die Versionsunterschiede
@@ -102,16 +102,28 @@ siehe [`EINRICHTUNG.md`](EINRICHTUNG.md). Das Captcha wird nie umgangen.
 
 ## Rezepte
 
-Die Integration wandelt ein Rezept (von einer Webseite mit schema.org-Daten
-oder als JSON) in ein Monsieur-Cuisine-Rezept mit **Maschinenschritten** um und
-legt es im eigenen Konto an (zunächst als Entwurf). Ein als „privat"
-veröffentlichtes Rezept erscheint am Gerät, verlangt aber ein Rezeptbild; das
-Hochladen des Bildes ist derzeit über die Website nötig.
+`monsieur_cuisine.send_recipe` wandelt eine Rezeptseite mit schema.org-Daten
+oder ein Recipe-JSON in ein eigenes Rezept mit Maschinenschritten um. In Home
+Assistant lässt sich zuerst die Vorschau prüfen und danach ein Entwurf im
+Lidl-Konto speichern. Das Rezeptbild ergänzt du im Webeditor von Monsieur
+Cuisine. Dort kannst du das Rezept privat speichern.
 
-## Was die Integration NICHT tut
+`monsieur_cuisine.open_recipe_on_smart` fordert ein Katalogrezept oder ein im
+gewählten Konto als **Privat** gespeichertes Rezept auf dem gekoppelten Smart an.
+Die Rezept-ID findest du auf der Detailseite. Home Assistant braucht eine aktive Verbindung
+zu diesem Smart. Nach deiner Bestätigung am Gerät erscheint die Rezeptübersicht.
+Home Assistant zeigt die Rückmeldung im Sensor für die Rezeptanfrage. Beim Test in Zypern zeigte der Smart nach **Open** den Titel und das Bild des eigenen privaten Rezepts. HA erhielt die Bestätigung für dieselbe Rezept-ID.
 
-- Sie **sendet keine Steuerbefehle** ans Gerät (kein Starten, Stoppen,
-  Temperatur-Setzen). Sie liest nur den Status.
+Für ein Lieblingsrezept kannst du eine Schaltfläche auf dein HA-Dashboard
+legen. Wähle als Tippaktion *Aktion ausführen* und hinterlege in *Auf dem Smart
+öffnen* einmal die Rezept-ID. Gib der Schaltfläche den
+Rezeptnamen. Wenn HA aktiv mit dem Smart verbunden ist, fordert ein Tipp das
+Rezept am Gerät an. [Schaltflächen in Home Assistant](https://www.home-assistant.io/dashboards/button/)
+
+## Kochen und Kontozugriff
+
+- Am Smart startest du die Kochführung und bedienst Motor und Heizung.
+  Home Assistant empfängt den Kochzustand über die Cloud.
 - Sie umgeht **kein Captcha** und speichert keine Zugangsdaten im Klartext in
   Protokollen.
 - Sie spricht **nur das eigene Konto** an, mit schonenden Abständen.

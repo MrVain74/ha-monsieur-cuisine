@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Monsieur Cuisine – HA Login-Helfer",
-  "version": "0.2.0",
-  "description": "Übergibt nach dem Lidl-Login den Anmelde-Code automatisch an dein Home Assistant. Liest ausschließlich Weiterleitungen auf accounts.lidl.com – keine weiteren Zugriffe.",
-  "permissions": ["webRequest"],
+  "name": "Monsieur Cuisine Login Helper",
+  "version": "0.3.0",
+  "description": "Completes Lidl sign-in for Monsieur Cuisine on your chosen Home Assistant instance.",
+  "permissions": ["webRequest", "storage"],
   "host_permissions": ["https://accounts.lidl.com/*"],
-  "background": { "service_worker": "background.js" }
+  "background": { "service_worker": "background.js", "type": "module" },
+  "options_ui": { "page": "options.html", "open_in_tab": true }
 }

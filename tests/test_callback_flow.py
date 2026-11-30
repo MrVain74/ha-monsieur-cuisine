@@ -44,19 +44,21 @@ def _stub_module(name, **attrs):
 
 
 class Response:
-    def __init__(self, text="", content_type="text/html", status=200):
+    def __init__(self, text="", content_type="text/html", status=200, headers=None):
         self.text, self.content_type, self.status = text, content_type, status
+        self.headers = headers or {}
 
 
 class Request:
     def __init__(self, query, hass):
         self.query, self.app = query, {"hass": hass}
+        self.headers = {}
 
 
 def _load_view_module():
     """http.py mit gestellten HA-Modulen laden (ohne echtes Home Assistant)."""
     web = _stub_module("aiohttp.web", Response=Response, Request=Request)
-    _stub_module("aiohttp", web=web)
+    _stub_module("aiohttp", web=web, ClientError=type("ClientError", (Exception,), {}))
     _stub_module("homeassistant")
     _stub_module("homeassistant.components")
     _stub_module("homeassistant.components.http",
@@ -316,3 +318,47 @@ def test_echter_abbruch_bleibt_ein_fehler():
     assert response.status == 400
     assert "nicht abgeschlossen" in response.text
     assert "invalid_auth" in response.text
+
+
+def test_english_reconfiguration_completion():
+    manager = FakeFlowManager({"type": FlowResultType.ABORT, "reason": "reconfigure_successful"})
+    request = Request({"code": "EXAMPLE", "state": _state()}, FakeHass({"flow1": "tok1"}, manager))
+    request.headers = {"Accept-Language": "en-CY,en;q=0.9"}
+    response = asyncio.run(VIEWS["McCallbackView"]().get(request))
+    assert response.status == 200
+    assert 'lang="en"' in response.text and "Signed in" in response.text
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+
+
+@pytest.mark.parametrize(("account_language", "browser_language", "expected_lang", "title"), [
+    ("en-CY", "de-DE,de;q=0.9", "en", "Sign-in complete"),
+    ("de-DE", "en-GB,en;q=0.9", "de", "Anmeldung abgeschlossen"),
+])
+def test_completion_uses_the_verified_accounts_language(account_language, browser_language,
+                                                        expected_lang, title):
+    manager = FakeFlowManager({"type": FlowResultType.CREATE_ENTRY})
+    manager.verschwindet_von_allein = True
+    hass = FakeHass({"flow1": ("tok1", account_language)}, manager)
+    request = Request({"code": "EXAMPLE", "state": _state()}, hass)
+    request.headers = {"Accept-Language": browser_language}
+
+    response = asyncio.run(VIEWS["McCallbackView"]().get(request))
+
+    assert response.status == 200
+    assert response.headers["Content-Language"] == expected_lang
+    assert f'lang="{expected_lang}"' in response.text
+    assert f"<title>{title}</title>" in response.text
+
+
+def test_missing_code_uses_the_selected_language_without_advancing_the_flow():
+    manager = FakeFlowManager({"type": FlowResultType.CREATE_ENTRY})
+    hass = FakeHass({"flow1": ("tok1", "en-CY")}, manager)
+    request = Request({"state": _state()}, hass)
+    request.headers = {"Accept-Language": "de-DE"}
+
+    response = asyncio.run(VIEWS["McCallbackView"]().get(request))
+
+    assert response.status == 400
+    assert "No sign-in code received" in response.text
+    assert manager.calls == []

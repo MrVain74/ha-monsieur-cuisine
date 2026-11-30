@@ -44,8 +44,12 @@ class McShoppingList(CoordinatorEntity[McAccountCoordinator], TodoListEntity):
             self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, device_id)})
 
     @property
+    def available(self) -> bool:
+        return super().available and (self.coordinator.data or {}).get("shopping") is not None
+
+    @property
     def todo_items(self) -> list[TodoItem] | None:
-        if not self.coordinator.last_update_success:
+        if not self.available:
             return None
         shopping = (self.coordinator.data or {}).get("shopping")
         return [

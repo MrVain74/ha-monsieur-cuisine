@@ -7,6 +7,8 @@ from contextlib import suppress
 from datetime import datetime, timedelta
 from typing import Any
 
+from aiohttp import ClientError
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -25,9 +27,11 @@ from .const import (
     PLANNER_WINDOW_DAYS,
     UPDATE_INTERVAL,
 )
+from .mcbridge.account import planner_event, planner_windows
 from .mcbridge.client import McApiError, McAuthError, McClient
 from .mcbridge.grpcstatus import GRPC_HOST, DeviceStatus, stream_device_status
 from .mcbridge.status import DeviceLiveStatus, decode_status
+from .mcbridge.recipe_requests import RecipeRequests, _event_seconds
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,13 +43,20 @@ class McCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
+            polled_at = utcnow()
             devices = await self.client.get_devices()
             recipes = await self.client.list_own_recipes(size=1)
         except McAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except McApiError as err:
             raise UpdateFailed(str(err)) from err
+        runtime = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id, {})
+        if live := runtime.get("live"):
+            for device in devices:
+                if device.get("iotConnectionStatus") == "DISCONNECT":
+                    live.invalidate_before(device.get("id"), polled_at)
         return {
+            "polled_at": polled_at,
             "devices": {d.get("id"): d for d in devices},
             "own_recipes": recipes.get("total", 0),
         }
@@ -66,28 +77,35 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = client
 
     async def _async_update_data(self) -> dict[str, Any]:
-        data: dict[str, Any] = {"shopping": None, "planner": []}
+        data: dict[str, Any] = {"shopping": None, "planner": None}
         try:
             data["shopping"] = await self.client.get_shopping_list()
         except McAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
-        except McApiError as err:
-            raise UpdateFailed(str(err)) from err
+        except (McApiError, ClientError, TimeoutError) as err:
+            _LOGGER.warning("MC account: shopping list unavailable: %s", err)
 
-        start = dt_util.start_of_local_day()
-        end = start + timedelta(days=PLANNER_WINDOW_DAYS)
+        first = dt_util.now().date()
+        end = first + timedelta(days=PLANNER_WINDOW_DAYS)
+        rows = {}
         try:
-            planer = await self.client.get_weekly_planner(int(start.timestamp()), int(end.timestamp()))
-            data["planner"] = (planer or {}).get("weeklyPlanner", [])
+            for lower, upper in planner_windows(first, end, dt_util.DEFAULT_TIME_ZONE):
+                page = await self.client.get_weekly_planner(lower, upper)
+                for row in page["weeklyPlanner"]:
+                    event = planner_event(row)
+                    if event and first <= event.day < end:
+                        rows[event.uid] = row
+            data["planner"] = list(rows.values())
         except McAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
-        except McApiError as err:
-            # Ein Planer-Fehler darf die Einkaufsliste nicht mitreißen.
-            _LOGGER.warning("MC-Konto: Wochenplaner-Abruf fehlgeschlagen: %s", err)
+        except (McApiError, ClientError, TimeoutError) as err:
+            if data["shopping"] is None:
+                raise UpdateFailed(str(err)) from err
+            _LOGGER.warning("MC account: weekly planner unavailable: %s", err)
         return data
 
 
-class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
+class McLiveCoordinator(DataUpdateCoordinator[dict[str, DeviceLiveStatus]]):
     """Live-Status des Geräts – Push über den gRPC-Strom, kein Abrufintervall.
 
     ``loginDeviceStatus`` ist ein Server-Stream: der Dienst schickt bei jeder
@@ -104,17 +122,24 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
                  client: McClient | None = None) -> None:
         super().__init__(hass, _LOGGER, name=f"{DOMAIN}_live", config_entry=entry)
         self._auth = auth
+        self.recipe_requests = RecipeRequests(auth.companion_app_id, lambda: self.async_update_listeners())
         # Für das Nachladen der Rezeptschritte; ohne Client bleibt der
         # Schritt-Sensor bei der blanken Nummer.
         self._client = client
-        self.rezept: dict[str, Any] | None = None   # zuletzt geladenes Rezept
-        self._rezept_id: int | None = None          # dessen ID
-        self._rezept_task: asyncio.Task | None = None
+        self.data = {}
+        self.recipes: dict[str, dict] = {}
+        self._recipe_ids: dict[str, int] = {}
+        self._recipe_tasks: dict[str, asyncio.Task] = {}
+        self.last_usable: dict[str, datetime] = {}
+        self.disconnected_at: dict[str, datetime] = {}
+        self.automatic_step_end: set[str] = set()
+        self._invalidated_stamp: dict[str, float] = {}
+        self._last_stamp: dict[str, float] = {}
+        self._expiry: dict[str, asyncio.TimerHandle] = {}
         self._task: asyncio.Task | None = None
         self.connected = False
         self.device_id: str | None = None
         self.device_model: str | None = None
-        self.last_event: datetime | None = None
         self._fremde_modelle: set[str] = set()
 
     @callback
@@ -126,18 +151,47 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
             )
 
     async def async_stop(self) -> None:
+        self.recipe_requests.close()
+        for timer in self._expiry.values():
+            timer.cancel()
+        self._expiry.clear()
+        for task in self._recipe_tasks.values():
+            task.cancel()
+        await asyncio.gather(*self._recipe_tasks.values(), return_exceptions=True)
         if self._task is not None:
             self._task.cancel()
             with suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
 
-    @property
-    def stale(self) -> bool:
-        """Kam schon länger nichts mehr? Dann ist der Wert nicht mehr frisch."""
-        if self.last_event is None:
-            return True
-        return utcnow() - self.last_event > LIVE_STALE_AFTER
+    @callback
+    def _expire(self, device: str) -> None:
+        self._expiry.pop(device, None)
+        self._ensure_recipe(device, 0)
+        if device in self._last_stamp:
+            self._invalidated_stamp[device] = self._last_stamp[device]
+        if self.data.pop(device, None) is not None:
+            self.async_update_listeners()
+
+    def invalidate_before(self, device: str, when: datetime) -> None:
+        if device in self.data and self.last_usable[device] <= when:
+            self._expiry[device].cancel()
+            self._expire(device)
+
+    def connection_state(self, device: str, poll: str | None, polled_at: datetime | None) -> bool | None:
+        observations = []
+        if polled_at and poll in ("CONNECT", "DISCONNECT"):
+            observations.append((polled_at, poll == "CONNECT"))
+        if device in self.data:
+            observations.append((self.last_usable[device], True))
+        if when := self.disconnected_at.get(device):
+            observations.append((when, False))
+        if not observations:
+            return None
+        when, connected = max(observations, key=lambda observation: (observation[0], not observation[1]))
+        if not connected and device in self.last_usable and when < self.last_usable[device]:
+            return None
+        return connected
 
     async def _laufen(self) -> None:
         wartezeit = LIVE_RETRY_START
@@ -190,6 +244,10 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
                     with suppress(Exception):
                         await agen.aclose()
             self.connected = False
+            self.recipe_requests.clear_connections()
+            for device in list(self._expiry):
+                self._expiry[device].cancel()
+                self._expire(device)
             # Ein sauberes Ende (Watchdog/Stream-Ende) ist kein Fehler: kurz
             # warten und neu verbinden, ohne die Wartezeit hochzuziehen. Nur
             # echte Fehler laufen in die wachsende Wartezeit.
@@ -205,7 +263,7 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
         self.device_id = meldung.device_id or self.device_id
         self.device_model = meldung.device_model or self.device_model
         self.connected = meldung.connected
-        self.last_event = utcnow()
+        self.recipe_requests.receive(meldung)
 
         # Rohframe-Abzug (nur bei aktiviertem Debug-Log). Steht bewusst VOR der
         # Modell-Schranke, damit Tester anderer Modelle (MC Compact/Connect/Plus)
@@ -230,6 +288,29 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
                 )
             return
 
+        device = meldung.device_id
+        if not device:
+            return
+        stamp = _event_seconds(meldung.event_timestamp)
+        now = utcnow()
+        if stamp and (stamp <= self._invalidated_stamp.get(device, 0)
+                      or stamp < self._last_stamp.get(device, 0)
+                      or not -30 <= now.timestamp() - stamp < LIVE_STALE_AFTER.total_seconds()):
+            _LOGGER.debug("Ignoring expired or out-of-order device telemetry")
+            return
+        if meldung.iot_connection_status.upper() == "DISCONNECT":
+            if stamp:
+                self._last_stamp[device] = stamp
+            self.disconnected_at[device] = now
+            self._ensure_recipe(device, 0)
+            if timer := self._expiry.pop(device, None):
+                timer.cancel()
+            if device in self._last_stamp:
+                self._invalidated_stamp[device] = self._last_stamp[device]
+            self.data.pop(device, None)
+            self.async_update_listeners()
+            return
+
         status = decode_status(meldung.hex_command or None, meldung.extra_info or None)
         _LOGGER.debug(
             "MC-Live: Quellen=%s Zustand=%s Ist=%s Ziel=%s Stufe=%s Rest=%s%s",
@@ -237,39 +318,48 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
             status.target_temp, status.speed, status.remaining_seconds,
             f" Probleme={status.problems}" if status.problems else "",
         )
-        self.async_set_updated_data(status)
-        self._rezept_sicherstellen(status)
-
-    @callback
-    def _rezept_sicherstellen(self, status: DeviceLiveStatus) -> None:
-        """Bei Rezeptwechsel die Schritte **einmal** nachladen.
-
-        Der Strom pusht im Sekundentakt – nachgeladen wird deshalb nur, wenn
-        sich die Rezept-ID ändert. Das Ergebnis bleibt im Speicher, bis ein
-        anderes Rezept läuft.
-        """
-        rid = status.recipe_id
-        if rid is None or rid == self._rezept_id or self._client is None:
+        if not status.usable:
             return
-        if self._rezept_task is not None and not self._rezept_task.done():
+        previous = self.data.get(device)
+        if (previous and previous.command_type == "step_done" and not status.command_type
+                and status.step_index in (None, previous.step_index)
+                and status.recipe_id in (None, previous.recipe_id)):
+            status.command_type = "step_done"
+        if status.command_type == "step_done" and previous and previous.command_type == "running":
+            self.automatic_step_end.add(device)
+        elif status.command_type != "step_done" or previous is None:
+            self.automatic_step_end.discard(device)
+        if stamp:
+            self._last_stamp[device] = stamp
+        self.last_usable[device] = now
+        if timer := self._expiry.pop(device, None):
+            timer.cancel()
+        self._expiry[device] = asyncio.get_running_loop().call_later(
+            LIVE_STALE_AFTER.total_seconds(), self._expire, device
+        )
+        self.data[device] = status
+        self._ensure_recipe(device, status.recipe_id)
+        self.async_set_updated_data(self.data)
+
+    def _ensure_recipe(self, device: str, recipe_id: int | None) -> None:
+        if recipe_id is None or recipe_id == self._recipe_ids.get(device):
             return
-        # ID sofort merken, damit ein zweiter Frame nicht nochmal lädt.
-        self._rezept_id = rid
-        self.rezept = None
-        if self.config_entry is not None:
-            self._rezept_task = self.config_entry.async_create_background_task(
-                self.hass, self._rezept_laden(rid), name=f"{DOMAIN}_rezept_{rid}"
+        if task := self._recipe_tasks.pop(device, None):
+            task.cancel()
+        self.recipes.pop(device, None)
+        self._recipe_ids.pop(device, None)
+        if recipe_id and self._client and self.config_entry:
+            self._recipe_ids[device] = recipe_id
+            self._recipe_tasks[device] = self.config_entry.async_create_background_task(
+                self.hass, self._load_recipe(device, recipe_id), name=f"{DOMAIN}_recipe_{recipe_id}"
             )
 
-    async def _rezept_laden(self, recipe_id: int) -> None:
+    async def _load_recipe(self, device: str, recipe_id: int) -> None:
         try:
-            self.rezept = await self._client.get_recipe(recipe_id)
-        except (McApiError, McAuthError) as err:
+            recipe = await self._client.get_recipe_for_display(recipe_id)
+        except Exception as err:
             _LOGGER.debug("MC-Live: Rezept %s nicht ladbar: %s", recipe_id, err)
             return
-        except Exception as err:  # noqa: BLE001 – darf den Strom nie mitnehmen
-            _LOGGER.debug("MC-Live: Rezept %s fehlgeschlagen: %s", recipe_id, err)
-            return
-        _LOGGER.debug("MC-Live: Rezept %s geladen", recipe_id)
-        # Entitäten neu zeichnen – der Status selbst hat sich nicht geändert.
-        self.async_update_listeners()
+        if self._recipe_ids.get(device) == recipe_id:
+            self.recipes[device] = recipe
+            self.async_update_listeners()
