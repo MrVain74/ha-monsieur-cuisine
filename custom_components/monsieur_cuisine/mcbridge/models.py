@@ -39,18 +39,20 @@ class MachineSetting:
     clockwise: bool = True
     weight: int = 0
 
-    def describe(self) -> str:
+    def describe(self, language: str = "de-DE") -> str:
+        english = language.startswith("en")
         if self.mode == "scale":
-            return f"Waage {self.weight} g"
+            return f"Weigh {self.weight} g" if english else f"Waage {self.weight} g"
         parts = []
         if self.time_s:
             m, s = divmod(self.time_s, 60)
-            parts.append(f"{m} Min. {s} Sek." if m and s else (f"{m} Min." if m else f"{s} Sek."))
+            minutes, seconds = ("min", "sec") if english else ("Min.", "Sek.")
+            parts.append(" ".join(f"{value} {unit}" for value, unit in ((m, minutes), (s, seconds)) if value))
         if self.temperature:
             parts.append(f"{self.temperature} °C")
-        parts.append(f"Stufe {self.speed}")
+        parts.append(f"speed {self.speed}" if english else f"Stufe {self.speed}")
         if not self.clockwise:
-            parts.append("Linkslauf")
+            parts.append("reverse" if english else "Linkslauf")
         return " / ".join(parts)
 
 
@@ -88,22 +90,25 @@ class Recipe:
     groups: list[IngredientGroup] = field(default_factory=list)
     steps: list[Step] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    language: str = "de-DE"
 
     def preview(self) -> str:
         """Lesbare Vorschau, z. B. für die Kommandozeile."""
-        lines = [f"# {self.title}", self.description, "",
-                 f"{self.servings} {self.serving_unit} · Vorbereitung {self.preparation_min} Min. · fertig in {self.ready_in_min} Min.", ""]
+        english = self.language.startswith("en")
+        timing = (f"prep {self.preparation_min} min · ready in {self.ready_in_min} min" if english else
+                  f"Vorbereitung {self.preparation_min} Min. · fertig in {self.ready_in_min} Min.")
+        lines = [f"# {self.title}", self.description, "", f"{self.servings} {self.serving_unit} · {timing}", ""]
         for g in self.groups:
             lines.append(f"## {g.name}")
             for i in g.ingredients:
                 lines.append(f"- {i.amount} {i.unit} {i.name}".replace("  ", " ").strip())
             lines.append("")
-        lines.append("## Schritte")
+        lines.append("## Steps" if english else "## Schritte")
         for n, s in enumerate(self.steps, 1):
-            tag = f"  [{s.setting.describe()}]" if s.setting else ""
+            tag = f"  [{s.setting.describe(self.language)}]" if s.setting else ""
             lines.append(f"{n}. {s.title}{tag}")
             if s.description:
                 lines.append(f"   {s.description}")
         if self.warnings:
-            lines += ["", "## Hinweise"] + [f"- {w}" for w in self.warnings]
+            lines += ["", "## Notes" if english else "## Hinweise"] + [f"- {w}" for w in self.warnings]
         return "\n".join(lines)

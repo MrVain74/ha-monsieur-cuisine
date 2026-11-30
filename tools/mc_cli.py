@@ -35,11 +35,11 @@ def _recipe(args):
         data = json.loads(Path(args.schema).read_text(encoding="utf-8"))
         if isinstance(data, list):
             data = next(d for d in data if d.get("@type") in ("Recipe", ["Recipe"]))
-        return from_schema_org(data)
+        return from_schema_org(data, language=args.language)
     sys.exit("Quelle fehlt: --rezeptbuch URL oder --schema DATEI")
 
 
-async def _client(secrets: Path):
+async def _client(secrets: Path, language: str):
     import aiohttp
     from mcbridge.client import McClient, TokenAuth
     cfg = json.loads(secrets.read_text())
@@ -49,11 +49,11 @@ async def _client(secrets: Path):
         cfg["refresh_token"] = token
         secrets.write_text(json.dumps(cfg))
 
-    return session, McClient(session, TokenAuth(session, cfg["refresh_token"], on_refresh=save))
+    return session, McClient(session, TokenAuth(session, cfg["refresh_token"], on_refresh=save), language=language)
 
 
 async def _cloud(args):
-    session, client = await _client(Path(args.secrets))
+    session, client = await _client(Path(args.secrets), args.language)
     try:
         if args.cmd == "devices":
             for d in await client.get_devices():
@@ -80,6 +80,7 @@ def main() -> None:
     p.add_argument("text", nargs="?")
     p.add_argument("--rezeptbuch")
     p.add_argument("--schema")
+    p.add_argument("--language", choices=["de-DE", "en-US"], default="de-DE")
     p.add_argument("--id", type=int)
     p.add_argument("-o", "--out")
     p.add_argument("--secrets", default=str(ROOT / "local" / "secrets.json"))
@@ -87,8 +88,8 @@ def main() -> None:
 
     if args.cmd == "parse":
         w: list[str] = []
-        s = parse_setting(args.text or "", w)
-        print(s.describe() if s else "keine Einstellung erkannt", *w, sep="\n")
+        s = parse_setting(args.text or "", w, language=args.language)
+        print(s.describe(args.language) if s else "No setting recognised", *w, sep="\n")
     elif args.cmd == "preview":
         print(_recipe(args).preview())
     elif args.cmd == "payload":

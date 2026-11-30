@@ -56,7 +56,8 @@ def build_payload(recipe: Recipe, status: str = STATUS_DRAFT,
             first_group_id = groups[0].get("id")
 
     groups_payload = []
-    for gi, g in enumerate(recipe.groups or [IngredientGroup(name="Zutaten")]):
+    default_group = "Ingredients" if recipe.language.startswith("en") else "Zutaten"
+    for gi, g in enumerate(recipe.groups or [IngredientGroup(name=default_group)]):
         gid = first_group_id if gi == 0 else None
         groups_payload.append({
             "id": gid,
@@ -84,7 +85,7 @@ def build_payload(recipe: Recipe, status: str = STATUS_DRAFT,
     payload: dict[str, Any] = {
         "status": status,
         "source": "member",
-        "languageLocale": "de-DE",
+        "languageLocale": (existing or {}).get("languageLocale") or recipe.language,
         "deviceTypeIds": [DEVICE_MC_SMART],
         "title": recipe.title,
         "description": recipe.description[:MAX_RECIPE_DESCRIPTION],
@@ -108,6 +109,7 @@ def recipe_from_api(data: dict[str, Any]) -> Recipe:
     """Liest ein eigenes Rezept (GET api/v3/auth/user/recipes/{id}) zurück."""
     ss = (data.get("servingSizes") or [{}])[0]
     r = Recipe(
+        language=data.get("languageLocale") or "de-DE",
         title=data.get("title") or data.get("name") or "",
         description=data.get("description") or "",
         servings=ss.get("amount") or 0,

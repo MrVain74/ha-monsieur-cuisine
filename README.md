@@ -20,7 +20,7 @@
 > cloud interface of the Monsieur Cuisine app. May break at any time if the vendor changes things.
 > For your own account only, gentle polling (max. 1 request/second, every 15 minutes).
 
-**Status: Alpha (v0.4.12)** – tested with the *Monsieur Cuisine Smart* (MC3.0).
+**Cyprus (English) and Germany (German).** Choose **Cyprus (English)** during setup. The Lidl sign-in page and the Home Assistant confirmation use the selected account language. The Cyprus sign-in parameters are `country_code=CY` and `language=en-CY`. Cloud requests and new recipes use en-US, the English Monsieur Cuisine catalogue locale. Existing entries retain their German settings until you select **Reconfigure** and sign in to the same account. Confirm your shopping list and planner against the companion app after setup.
 
 👉 **Setup guide:** [`docs/SETUP.md`](docs/SETUP.md) · **How it works:** [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) · Deutsch: [Einrichtung](docs/EINRICHTUNG.md) · [Funktionsweise](docs/FUNKTIONSWEISE.md)
 
@@ -109,7 +109,7 @@ With `recipe_id` an existing recipe of yours is overwritten.
 ## Installation (HACS, custom repository)
 
 1. HACS → top right ⋮ → **Custom repositories** → this repo, category *Integration*.
-2. Install “Monsieur Cuisine (unofficial)”, restart Home Assistant.
+2. Install “Monsieur Cuisine”, restart Home Assistant.
 3. Settings → Devices & Services → Add integration → *Monsieur Cuisine*.
 
 Lidl only ever hands the one-time code to an address compiled into the vendor
@@ -120,7 +120,7 @@ read alongside the page can catch it, so there is **one** sign-in path:
 
 - **The browser helper:** a tiny add-on from
   [`browser-helper/`](browser-helper/) catches the redirect and hands the code to
-  Home Assistant. The setup dialog then finishes on its own – not even a click.
+  the Home Assistant origin you saved in the extension options.
   The add-on may only read redirects from `accounts.lidl.com` and nothing else.
 
 Your e-mail, password and the captcha always stay between you and Lidl; the
@@ -140,7 +140,7 @@ debug log – see [`docs/TESTING.md`](docs/TESTING.md) (Deutsch:
 
 ```bash
 python3 -m pytest tests            # translator and payload
-python3 tools/mc_cli.py parse "10 min/100 °C/speed 1"
+python3 tools/mc_cli.py parse "10 min/100 °C/speed 1" --language en-US
 python3 tools/mc_cli.py preview --schema recipe.json
 ```
 

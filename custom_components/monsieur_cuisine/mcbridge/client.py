@@ -99,11 +99,15 @@ class JwtAuth:
             return self.access_token  # type: ignore[return-value]
 
     async def _refresh(self) -> None:
-        from .auth import McAuthError, refresh_jwt
+        from .auth import McAuthError as RefreshError, refresh_jwt
         try:
             new = await refresh_jwt(self._session, self.jwt)
-        except McAuthError as err:
-            raise McAuthError(str(err)) from err
+        except RefreshError as err:
+            # A refused session (400/401/403) asks for reauthentication; an outage stays a temporary error.
+            status = getattr(err, "status", None)
+            if status in (None, 400, 401, 403):
+                raise McAuthError(status or 401, None, "JWT refresh refused") from err
+            raise McApiError(status, None, "JWT refresh failed") from err
         self.jwt = new
         self.access_token = new
         if self._on_refresh:
@@ -116,7 +120,7 @@ class McClient:
     def __init__(self, session: aiohttp.ClientSession, auth: "TokenAuth | JwtAuth", language: str = "de-DE"):
         self._session = session
         self._auth = auth
-        self._language = language
+        self.language = language
         self._last_call = 0.0
 
     async def _request(self, method: str, path: str, *, params: dict | None = None,
@@ -127,7 +131,7 @@ class McClient:
         self._last_call = time.monotonic()
         headers = {
             "authorization": f"Bearer {await self._auth.token()}",
-            "accept-language": self._language,
+            "accept-language": self.language,
             "x-request-id": str(uuid.uuid4()),
             "content-type": "application/json",
             "user-agent": USER_AGENT,
@@ -175,8 +179,16 @@ class McClient:
         return (await self._request("PUT", f"api/v3/auth/user/recipes/{recipe_id}", json=payload))["recipe"]
 
     # --- Konto --------------------------------------------------------------
-    async def get_shopping_list(self) -> Any:
-        return await self._request("GET", "api/v1/users/shoppingList")
+    async def get_shopping_list(self) -> dict:
+        data = await self._request("GET", "api/v1/users/shoppingList")
+        keys = ("shoppingListRecipes", "shoppingListCustomItems")
+        if (not isinstance(data, dict) or not any(key in data for key in keys)
+                or any(not isinstance(data.get(key, []), list) for key in keys)):
+            raise McApiError(200, message="Unexpected shopping list response")
+        return data
 
-    async def get_weekly_planner(self, start_ts: int, end_ts: int) -> Any:
-        return await self._request("GET", f"api/v1/users/weeklyPlanner/detail/{start_ts}/{end_ts}")
+    async def get_weekly_planner(self, start_ts: int, end_ts: int) -> dict:
+        data = await self._request("GET", f"api/v1/users/weeklyPlanner/detail/{start_ts}/{end_ts}")
+        if not isinstance(data, dict) or not isinstance(data.get("weeklyPlanner"), list):
+            raise McApiError(200, message="Unexpected weekly planner response")
+        return data

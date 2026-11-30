@@ -7,6 +7,8 @@ from contextlib import suppress
 from datetime import datetime, timedelta
 from typing import Any
 
+from aiohttp import ClientError
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -66,24 +68,25 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = client
 
     async def _async_update_data(self) -> dict[str, Any]:
-        data: dict[str, Any] = {"shopping": None, "planner": []}
+        data: dict[str, Any] = {"shopping": None, "planner": None}
         try:
             data["shopping"] = await self.client.get_shopping_list()
         except McAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
-        except McApiError as err:
-            raise UpdateFailed(str(err)) from err
+        except (McApiError, ClientError, TimeoutError) as err:
+            _LOGGER.warning("MC account: shopping list unavailable: %s", err)
 
-        start = dt_util.start_of_local_day()
-        end = start + timedelta(days=PLANNER_WINDOW_DAYS)
+        start = int(dt_util.start_of_local_day().timestamp())
+        end = start + int(timedelta(days=PLANNER_WINDOW_DAYS).total_seconds())
         try:
-            planer = await self.client.get_weekly_planner(int(start.timestamp()), int(end.timestamp()))
-            data["planner"] = (planer or {}).get("weeklyPlanner", [])
+            planer = await self.client.get_weekly_planner(start, end)
+            data["planner"] = planer["weeklyPlanner"]
         except McAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
-        except McApiError as err:
-            # Ein Planer-Fehler darf die Einkaufsliste nicht mitreißen.
-            _LOGGER.warning("MC-Konto: Wochenplaner-Abruf fehlgeschlagen: %s", err)
+        except (McApiError, ClientError, TimeoutError) as err:
+            if data["shopping"] is None:
+                raise UpdateFailed(str(err)) from err
+            _LOGGER.warning("MC account: weekly planner unavailable: %s", err)
         return data
 
 

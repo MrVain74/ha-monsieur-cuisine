@@ -1,40 +1,23 @@
-# Monsieur Cuisine – HA Login-Helfer (Browser-Add-on)
+# Monsieur Cuisine Login Helper
 
-Winziges Browser-Add-on, das den Lidl-Login für die Home-Assistant-Integration
-**automatisch** abschließt: Nach deiner Anmeldung fängt es den Anmelde-Code ab
-und schickt ihn an dein Home Assistant. Du musst nichts kopieren.
+This Chromium extension completes sign-in from Home Assistant to your Lidl account. It works with the Germany and Cyprus profiles. Chrome, Edge and Brave use the same unpacked extension folder.
 
-## Was es tut (und was nicht)
-- Reagiert **ausschließlich** auf Weiterleitungen von `accounts.lidl.com`.
-- Liest daraus nur den kurzlebigen **Einmal-Code** und leitet den Browser-Tab an
-  die Empfangs-Adresse deines Home Assistant weiter (die im Login-Link steckt).
-- **Keine** Zugangsdaten, Passwörter oder Cookies werden gelesen oder gespeichert.
-- **Keine** Einstellungen nötig – einfach installieren.
+## Install or update
 
-Berechtigung laut Chrome: „Daten auf accounts.lidl.com lesen" – mehr nicht.
+1. Download and extract the [repository ZIP](https://github.com/MrVain74/ha-monsieur-cuisine/archive/refs/heads/main.zip).
+2. Open `chrome://extensions` (Edge: `edge://extensions`). Enable **Developer mode**.
+3. Select **Load unpacked** and choose the extracted **browser-helper** folder.
+4. If you already use an unpacked copy, replace the contents of its original folder and press **Reload** on its extension card. If you choose a different folder, disable the old copy before loading the new one. Verify **0.3.0** in **Details**.
 
-## Installieren (Chrome / Edge / Brave)
-1. Diesen Ordner `browser-helper/` auf den Rechner laden (z. B. das Repo als ZIP
-   herunterladen und entpacken).
-2. `chrome://extensions` öffnen (bei Edge: `edge://extensions`).
-3. Oben rechts **Entwicklermodus** einschalten.
-4. **Entpackte Erweiterung laden** → den Ordner `browser-helper/` auswählen.
-5. Fertig. Das Add-on läuft unsichtbar im Hintergrund.
+## Sign in
 
-## Benutzen
-1. In Home Assistant: **Einstellungen → Geräte & Dienste → Integration
-   hinzufügen → „Monsieur Cuisine" → Automatisch**.
-2. **Website öffnen** klicken, bei Lidl anmelden (E-Mail, Passwort, Captcha).
-3. Der Rest passiert von allein – der HA-Dialog meldet sich fertig.
+1. In Home Assistant, add or reconfigure **Monsieur Cuisine**. The setup dialog displays your Home Assistant address and lets you choose **Cyprus (English)** or **Deutschland (Deutsch)**.
+2. In Chrome, open the extension's **Details → Extension options**. Copy the trusted address **from your own Home Assistant dialog**, including the port, and save it.
+3. Return to the setup dialog, press **Submit**, then **Open website**. Complete the Lidl sign-in. You can disable the extension after setup and re-enable it for a future sign-in.
+4. If the extension opens its options during sign-in, check the saved address against the setup dialog, then start a fresh sign-in.
 
-Wenn du das Add-on nicht installieren willst, geht es auch **manuell**
-(im Einrichtungsdialog „Manuell" wählen).
+The extension uses `webRequest` on `https://accounts.lidl.com/*` and local storage for the chosen Home Assistant address. Only its fixed Monsieur Cuisine callback path can receive the short-lived sign-in response. The extension does not store sign-in codes, account credentials or cookies.
 
-## Firefox
-Firefox braucht eine kleine Anpassung (Manifest/Hintergrundskript) – kommt
-später. Zunächst für Chromium-Browser (Chrome, Edge, Brave, Vivaldi).
+## Deutsch
 
-## Datenschutz / inoffiziell
-Keine Verbindung zu Lidl, SilverCrest oder Tecpal. Nutzung nur mit deinem
-eigenen Konto. Der Code wird ausschließlich an deine eigene Home-Assistant-
-Adresse geschickt.
+Öffne `chrome://extensions`, aktiviere den Entwicklermodus und lade den entpackten Ordner **browser-helper**. Für ein Update im selben Ordner die Dateien ersetzen und auf der Erweiterung **Neu laden** klicken. Prüfe unter **Details** die Version **0.3.0**. Übernimm unter **Erweiterungsoptionen** die Home-Assistant-Adresse aus deinem eigenen Einrichtungsdialog und speichere sie. Wähle in Home Assistant deine Lidl-Kontoregion und starte die Anmeldung.

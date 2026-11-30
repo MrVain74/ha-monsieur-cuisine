@@ -2,6 +2,12 @@
 from datetime import timedelta
 
 DOMAIN = "monsieur_cuisine"
+CONF_REGION = "region"
+# Lidl sign-in and the recipe catalogue use different English locale codes.
+LOGIN_LANGUAGES = {"CY": "en-CY", "DE": "de-DE"}
+CLOUD_LANGUAGES = {"CY": "en-US", "DE": "de-DE"}
+REGION_LABELS = {"CY": "Cyprus (English)", "DE": "Deutschland (Deutsch)"}
+LEGACY_REGION = "DE"
 
 # Anmeldung (Tecpal-Sitzung aus dem Lidl-Login)
 CONF_JWT = "jwt"
@@ -41,6 +47,7 @@ SERVICE_SEND_RECIPE = "send_recipe"
 ATTR_URL = "url"
 ATTR_RECIPE = "recipe"
 ATTR_RECIPE_ID = "recipe_id"
+ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_DRY_RUN = "dry_run"
 
 EVENT_RECIPE_SENT = f"{DOMAIN}_recipe_sent"
@@ -48,7 +55,7 @@ EVENT_RECIPE_SENT = f"{DOMAIN}_recipe_sent"
 # Login über den Browser-Helfer:
 # Die Empfangs-Adresse, an die der Helfer den `code` schickt.
 CALLBACK_PATH = f"/api/{DOMAIN}/callback"
-# Ablage für laufende Login-Vorgänge (flow_id -> Sicherheits-Token)
+# Pending sign-ins map a flow ID to its token and selected Lidl language.
 DATA_FLOW_TOKENS = "flow_tokens"
 # Flow-IDs, bei denen der Abschluss-Schritt schon betreten wurde. Nötig, weil
 # Dialog und Empfangs-Adresse ihn beide aufrufen könnten: wer zuerst drin ist,

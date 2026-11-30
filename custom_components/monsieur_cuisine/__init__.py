@@ -17,10 +17,14 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
+    ATTR_CONFIG_ENTRY_ID,
     ATTR_DRY_RUN,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
     ATTR_URL,
+    CLOUD_LANGUAGES,
+    CONF_REGION,
+    LEGACY_REGION,
     CONF_COMPANION_APP_ID,
     CONF_JWT,
     CONF_USER_ID,
@@ -55,6 +59,7 @@ SEND_SCHEMA = vol.Schema(
         vol.Exclusive(ATTR_URL, "quelle"): cv.url,
         vol.Exclusive(ATTR_RECIPE, "quelle"): dict,
         vol.Optional(ATTR_RECIPE_ID): vol.Coerce(int),
+        vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string,
         vol.Optional(ATTR_DRY_RUN, default=False): cv.boolean,
     }
 )
@@ -97,7 +102,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         on_refresh=_save_jwt,
         user_id=entry.data.get(CONF_USER_ID),
     )
-    client = McClient(session, auth)  # Rezepte bisher nur auf Deutsch getestet
+    client = McClient(session, auth, language=CLOUD_LANGUAGES[entry.data.get(CONF_REGION, LEGACY_REGION)])
     coordinator = McCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
 
@@ -135,28 +140,34 @@ def _register_services(hass: HomeAssistant) -> None:
         return
 
     async def send_recipe(call: ServiceCall) -> ServiceResponse:
-        entries = list(hass.data.get(DOMAIN, {}).values())
+        requested_id = call.data.get(ATTR_CONFIG_ENTRY_ID)
+        runtime = hass.data.get(DOMAIN, {})
+        entries = [runtime[entry.entry_id] for entry in hass.config_entries.async_entries(DOMAIN)
+                   if entry.entry_id in runtime and requested_id in (None, entry.entry_id)]
         if not entries:
-            raise HomeAssistantError("Monsieur Cuisine ist nicht eingerichtet")
-        client: McClient = entries[0]["client"]
+            raise HomeAssistantError("No matching Monsieur Cuisine account is loaded")
+        if len(entries) > 1:
+            raise HomeAssistantError("Select the Monsieur Cuisine account using config_entry_id")
+        account = entries[0]
+        client: McClient = account["client"]
 
         if url := call.data.get(ATTR_URL):
             session = async_get_clientsession(hass)
             async with session.get(url, headers={"user-agent": "Mozilla/5.0 (Home Assistant)"}) as resp:
                 html = await resp.text()
             try:
-                recipe = from_html(html)
+                recipe = from_html(html, language=client.language)
             except ValueError as err:
                 raise HomeAssistantError(str(err)) from err
         elif data := call.data.get(ATTR_RECIPE):
-            recipe = from_schema_org(data)
+            recipe = from_schema_org(data, language=client.language)
         else:
-            raise HomeAssistantError("Bitte 'url' oder 'recipe' angeben")
+            raise HomeAssistantError("Provide either 'url' or 'recipe'")
 
         response = {
             "title": recipe.title,
             "steps": [
-                {"title": s.title, "setting": s.setting.describe() if s.setting else None}
+                {"title": s.title, "setting": s.setting.describe(recipe.language) if s.setting else None}
                 for s in recipe.steps
             ],
             "warnings": recipe.warnings,
@@ -177,7 +188,7 @@ def _register_services(hass: HomeAssistant) -> None:
 
         response.update(recipe_id=result.get("id"), status=result.get("status"))
         hass.bus.async_fire(EVENT_RECIPE_SENT, {"recipe_id": result.get("id"), "title": recipe.title})
-        await entries[0]["coordinator"].async_request_refresh()
+        await account["coordinator"].async_request_refresh()
         return response
 
     hass.services.async_register(DOMAIN, SERVICE_SEND_RECIPE, send_recipe, schema=SEND_SCHEMA,

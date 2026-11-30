@@ -4,6 +4,22 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [Unreleased]
+### Added
+- **Cyprus (English) accounts.** Setup and **Reconfigure** offer Cyprus / English and Germany / German. Cyprus signs in with `country_code=CY` and `language=en-CY` and reads data with `en-US`; Germany keeps `de-DE`.
+- The account locale is used for shopping lists, weekly plans, recipe details and imported drafts.
+- English machine instructions and fractional ingredients are imported from schema.org pages and JSON.
+- With several accounts loaded, the recipe destination is selected explicitly.
+
+### Changed
+- The sign-in confirmation in Home Assistant follows the language of the Lidl account, also when the browser prefers another language.
+- Browser helper 0.3.0 requires a trusted Home Assistant origin. Reload the unpacked copy in Chrome after updating it.
+
+### Fixed
+- Local calendar dates stay correct at midnight and across daylight-saving transitions.
+- A refused JWT refresh (HTTP 400, 401 or 403) now starts reauthentication; a server outage during the refresh is reported as a temporary error instead.
+- The sign-in callback compares its one-time token in constant time.
+
 ## [0.4.13] – 2026-10-14
 ### Added
 - **Debug dump of the raw live frame.** With debug logging enabled, every live

@@ -17,7 +17,7 @@
 ## 1. Installation über HACS (benutzerdefiniertes Repository)
 1. HACS → oben rechts **⋮** → **Benutzerdefinierte Repositorys**.
 2. Repository: `https://github.com/MrVain74/ha-monsieur-cuisine`, Kategorie **Integration**, hinzufügen.
-3. In HACS **„Monsieur Cuisine (inoffiziell)"** suchen und **herunterladen**.
+3. In HACS **„Monsieur Cuisine"** suchen und **herunterladen**.
 4. **Home Assistant neu starten**.
 
 ## 2. Integration hinzufügen
@@ -38,9 +38,7 @@ Helfers ohne Klick durch.
 
 1. Einmalig den **Browser-Helfer** installieren – Anleitung in
    [`../browser-helper/README.md`](../browser-helper/README.md), etwa eine Minute.
-2. In Home Assistant **Integration hinzufügen → Monsieur Cuisine**. Es kommt
-   zuerst ein kurzer Hinweis („Browser-Helfer bereit?") – wenn der Helfer läuft,
-   auf **Absenden**.
+2. Wähle in Home Assistant **Cyprus (English)**. Speichere die im Einrichtungsdialog angezeigte Home-Assistant-Adresse in den Optionen des Browser-Helfers. Klicke anschließend in Home Assistant auf **Absenden**.
 3. Jetzt unten auf **Website öffnen** und bei Lidl anmelden: **E-Mail, Passwort
    und Captcha** gibst du selbst ein.
 4. Der Helfer übergibt den Anmelde-Code automatisch an Home Assistant. Der
@@ -48,6 +46,10 @@ Helfers ohne Klick durch.
 
 Der Helfer darf ausschließlich Weiterleitungen von `accounts.lidl.com` mitlesen
 und sonst nichts. Passwort und Captcha bleiben vollständig bei dir und bei Lidl.
+
+### Vorhandenes Konto auf Zypern umstellen
+
+Behalte deinen bestehenden Integrationseintrag und wähle **Neu konfigurieren**, anschließend **Cyprus (English)**. Vergleiche einen bekannten Einkaufslisteneintrag und ein geplantes Rezept mit der Hersteller-App. Der Kalender verwendet die in Home Assistant eingestellte Zeitzone, für Zypern **Asia/Nicosia**. Englische Rezeptimporte kannst du mit **dry_run: true** als Vorschau prüfen.
 
 ## 4. Was du bekommst
 - **Gerät „Monsieur Cuisine Smart"** mit:

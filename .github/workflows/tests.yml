@@ -17,3 +17,17 @@ jobs:
         run: pip install pytest aiohttp cryptography
       - name: Run tests
         run: python3 -m pytest tests -q
+      - name: Check the browser helper
+        run: node --test tests/browser_helper.test.mjs
+
+  home-assistant:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install Home Assistant Core
+        run: pip install homeassistant==2026.11.3 grpcio
+      - name: Check account entities and recipe service against a local fixture
+        run: python tests/ha_runtime_smoke.py -v

@@ -2,8 +2,11 @@
   "config": {
     "step": {
       "user": {
-        "title": "Browser-Helfer bereit?",
-        "description": "**Inoffiziell** – keine Verbindung zu Lidl, SilverCrest oder Tecpal.\n\nFür die Anmeldung braucht es einmalig den kleinen **Browser-Helfer**. Er fängt nach dem Login den Anmelde-Code ab und übergibt ihn automatisch – du musst nichts kopieren.\n\n➡️ **[Browser-Helfer herunterladen & installieren]({helper_link})** (kurze Anleitung dort, ca. 1 Min – nur beim ersten Mal).\n\n**Ist der Helfer installiert und aktiv?** Dann unten auf **Absenden** – danach öffnet sich die Lidl-Anmeldung."
+        "title": "Kontoregion wählen",
+        "description": "Installiere den [Browser-Helfer]({helper_link}). Speichere in seinen Optionen diese vertrauenswürdige Home-Assistant-Adresse: **{ha_origin}**. Wähle die Region deines Lidl-Kontos und klicke auf Absenden, um dich bei Lidl anzumelden.",
+        "data": {
+          "region": "Lidl-Kontoregion"
+        }
       },
       "login": {
         "title": "Bei Lidl anmelden",
@@ -11,7 +14,14 @@
       },
       "reauth_confirm": {
         "title": "Erneut bei Lidl anmelden",
-        "description": "Die gespeicherte Sitzung gilt nicht mehr (z. B. nach einem Passwortwechsel oder längerer Pause). Eine einmalige neue Anmeldung bei Lidl stellt die Verbindung wieder her – dein Gerät und alle Einstellungen bleiben erhalten.\n\n**Browser-Helfer aktiv?** Dann unten auf **Absenden** – danach öffnet sich die Lidl-Anmeldung."
+        "description": "Deine Sitzung ist abgelaufen. Prüfe die Adresse **{ha_origin}** in den [Helferoptionen]({helper_link}) und melde dich mit demselben Lidl-Konto erneut an."
+      },
+      "reconfigure": {
+        "title": "Kontoregion wählen",
+        "description": "Installiere den [Browser-Helfer]({helper_link}). Speichere in seinen Optionen diese vertrauenswürdige Home-Assistant-Adresse: **{ha_origin}**. Wähle die Region deines Lidl-Kontos und klicke auf Absenden, um dich bei Lidl anzumelden.",
+        "data": {
+          "region": "Lidl-Kontoregion"
+        }
       }
     },
     "abort": {
@@ -20,7 +30,8 @@
       "cannot_connect": "Verbindung zur Monsieur-Cuisine-Cloud fehlgeschlagen. Bitte später erneut versuchen.",
       "no_url": "Home Assistant kennt seine eigene Adresse nicht. Bitte unter Einstellungen → System → Netzwerk eine URL hinterlegen.",
       "reauth_successful": "Erneute Anmeldung erfolgreich – die Verbindung steht wieder.",
-      "reauth_account_mismatch": "Diese Anmeldung gehört zu einem anderen Konto. Bitte mit demselben Konto anmelden, das ursprünglich eingerichtet wurde."
+      "reauth_account_mismatch": "Diese Anmeldung gehört zu einem anderen Konto. Bitte mit demselben Konto anmelden, das ursprünglich eingerichtet wurde.",
+      "reconfigure_successful": "Kontoregion aktualisiert."
     }
   },
   "entity": {
@@ -40,7 +51,20 @@
         "name": "Kochzustand"
       },
       "device_mode": {
-        "name": "Betriebsart"
+        "name": "Betriebsart",
+        "state": {
+          "off": "Aus",
+          "manual": "Manuell",
+          "steam": "Dämpfen",
+          "saute": "Braten",
+          "knead": "Kneten",
+          "keep_warm": "Warmhalten",
+          "boil": "Kochen",
+          "sous_vide": "Sous-vide",
+          "defrost": "Auftauen",
+          "scale": "Waage",
+          "turbo": "Turbo"
+        }
       },
       "target_temperature": {
         "name": "Ziel-Temperatur"
@@ -92,6 +116,10 @@
         "dry_run": {
           "name": "Nur Vorschau",
           "description": "Nichts anlegen, nur die erkannten Schritte zurückgeben."
+        },
+        "config_entry_id": {
+          "name": "Monsieur-Cuisine-Konto",
+          "description": "Bei mehreren geladenen Konten erforderlich."
         }
       }
     }

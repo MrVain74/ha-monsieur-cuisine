@@ -36,9 +36,9 @@ class PlannerEvent:
     description: str | None
 
 
-def join_text(*teile: str | None) -> str:
+def join_text(*teile: str | float | int | None) -> str:
     """Teile mit Leerzeichen verbinden; leere/whitespace-Teile fallen weg."""
-    return " ".join(t for t in ((p or "").strip() for p in teile) if t)
+    return " ".join(t for t in (str(p).strip() for p in teile if p is not None) if t)
 
 
 def shopping_entries(shopping: dict | None) -> list[ShoppingEntry]:
@@ -80,28 +80,30 @@ def plan_date(wert: str | None) -> date | None:
         return None
 
 
-def planner_event(eintrag: dict) -> PlannerEvent | None:
+def planner_event(eintrag: dict, language: str = "de-DE") -> PlannerEvent | None:
     """Einen Planer-Eintrag aufbereiten; ``None`` wenn kein gültiges Datum."""
     tag = plan_date(eintrag.get("plannedTime"))
     if tag is None:
         return None
     rezept = eintrag.get("recipe") or {}
+    english = language.startswith("en")
+    duration_label = "Duration" if english else "Dauer"
     teile = [t for t in (
         rezept.get("url"),
-        f"Dauer: {rezept['duration']} min" if rezept.get("duration") else None,
+        f"{duration_label}: {rezept['duration']} min" if rezept.get("duration") else None,
     ) if t]
     return PlannerEvent(
         uid=f"wp:{eintrag.get('id')}",
         day=tag,
-        title=rezept.get("name") or "Rezept",
+        title=rezept.get("name") or ("Recipe" if english else "Rezept"),
         description="\n".join(teile) or None,
     )
 
 
-def planner_events(weekly_planner: list[dict] | None) -> list[PlannerEvent]:
+def planner_events(weekly_planner: list[dict] | None, language: str = "de-DE") -> list[PlannerEvent]:
     """Mehrere Planer-Einträge aufbereiten (ungültige überspringen)."""
     out: list[PlannerEvent] = []
     for eintrag in weekly_planner or []:
-        if (ev := planner_event(eintrag)) is not None:
+        if (ev := planner_event(eintrag, language)) is not None:
             out.append(ev)
     return out

@@ -97,3 +97,49 @@ def test_title_from_first_sentence():
 def test_machine_title_before_dash():
     steps = translate_step("250 g Erythrit in den Mixtopf geben und 10 Sek./Stufe 10 fein pulverisieren – so löst er sich.", [])
     assert steps[0].title == "Fein pulverisieren"
+
+
+def test_cyprus_recipe_from_html_to_preview_and_payload():
+    import json
+    from mcbridge import from_html
+
+    source = {
+        "@type": "Recipe", "name": "Lemon soup", "recipeYield": "Serves 6",
+        "recipeIngredient": ["1½ cups stock", "1/2 tbsp olive oil", "2 large lemons", "0.5 kg carrots"],
+        "recipeInstructions": [{"@type": "HowToSection", "itemListElement": [
+            {"@type": "HowToStep", "text": "Weigh out 250 g carrots."},
+            {"@type": "HowToStep", "text": "Blend for 30 seconds at speed 5."},
+            {"@type": "HowToStep", "text": "Cook for 10 min/100 °C/reverse/speed 1."},
+            {"@type": "HowToStep", "text": "Serve with lemon."}]}],
+    }
+    html = '<script type="application/ld+json">' + json.dumps({"@graph": [source]}) + '</script>'
+    recipe = from_html(html, language="en-US")
+    payload = build_payload(recipe)
+    assert payload["languageLocale"] == "en-US"
+    serving = payload["servingSizes"][0]
+    assert (serving["amount"], serving["unit"]) == (6, "servings")
+    group = serving["ingredientGroups"][0]
+    assert group["name"] == "Ingredients"
+    assert [(i["amount"], i["unit"], i["name"]) for i in group["ingredients"]] == [
+        ("1.5", "", "stock (cups)"), ("0.5", "", "olive oil (tbsp)"),
+        ("2", "", "large lemons"), ("500", "g", "carrots")]
+    steps = serving["steps"]
+    assert steps[0]["mode"]["deviceSettings"][0]["weight"] == 250
+    assert steps[1]["mode"]["deviceSettings"][0]["time"] == 30
+    assert steps[1]["title"] == "Blend"
+    assert steps[2]["mode"]["deviceSettings"][0] == {
+        "order": 0, "time": 600, "speed": 1, "temperature": 100, "clockwise": False}
+    assert "mode" not in steps[3]
+    assert "## Steps" in recipe.preview() and "speed 5" in recipe.preview()
+    assert build_payload(recipe, existing={"languageLocale": "de-DE"})["languageLocale"] == "de-DE"
+
+
+def test_english_instruction_boundaries():
+    assert parse_setting("1 minute and 30 seconds at speed 3").time_s == 90
+    assert parse_setting("10 minutes at 100 °C on reverse at speed 1").clockwise is False
+    for text in ("Bake for 30 minutes at 160 °C.", "Do not blend at speed 5.",
+                 "Mix at 212 °F on speed 3.", "Mix at speed 2 for about 3 minutes.",
+                 "Use speed 3-5.", "Do not weigh 250 g flour."):
+        steps = translate_step(text, [], language="en-US")
+        assert all(s.setting is None for s in steps), text
+        assert steps[0].description == text

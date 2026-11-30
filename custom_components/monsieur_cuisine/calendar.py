@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -64,11 +65,15 @@ class McWeeklyPlanner(CoordinatorEntity[McAccountCoordinator], CalendarEntity):
             self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, device_id)})
 
     @property
+    def available(self) -> bool:
+        return super().available and (self.coordinator.data or {}).get("planner") is not None
+
+    @property
     def event(self) -> CalendarEvent | None:
         """Der nächste anstehende Termin (heute oder später)."""
         heute = dt_util.now().date()
         kommende = sorted(
-            (ev for ev in planner_events((self.coordinator.data or {}).get("planner"))
+            (ev for ev in planner_events((self.coordinator.data or {}).get("planner"), self._client.language)
              if ev.day >= heute),
             key=lambda e: e.day,
         )
@@ -79,17 +84,22 @@ class McWeeklyPlanner(CoordinatorEntity[McAccountCoordinator], CalendarEntity):
     ) -> list[CalendarEvent]:
         """Termine im angefragten Zeitraum, in ≤1-Monats-Scheiben geholt."""
         gefunden: dict[str, PlannerEvent] = {}
-        start = start_date
-        while start < end_date:
-            ende = min(start + MAX_SPAN, end_date)
+        if end_date <= start_date:
+            return []
+        # Calendar windows arrive as instants. Query every overlapping HA-local day.
+        first_day = dt_util.as_local(start_date).date()
+        last_day = dt_util.as_local(dt_util.as_utc(end_date) - timedelta(microseconds=1)).date()
+        start = int(dt_util.start_of_local_day(first_day).timestamp())
+        stop = int(dt_util.start_of_local_day(last_day + timedelta(days=1)).timestamp())
+        while start < stop:
+            ende = min(start + int(MAX_SPAN.total_seconds()), stop)
             try:
-                data = await self._client.get_weekly_planner(int(start.timestamp()), int(ende.timestamp()))
-            except McApiError:
-                break
-            for ev in planner_events((data or {}).get("weeklyPlanner")):
+                data = await self._client.get_weekly_planner(start, ende)
+            except McApiError as err:
+                raise HomeAssistantError("Unable to read the Monsieur Cuisine weekly planner") from err
+            for ev in planner_events(data["weeklyPlanner"], self._client.language):
                 gefunden[ev.uid] = ev
             start = ende
 
-        s, e = start_date.date(), end_date.date()
-        # Ganztag: Termin überlappt das Fenster, wenn sein Tag im Bereich [s, e) liegt.
-        return [_als_event(ev) for ev in gefunden.values() if s <= ev.day < e]
+        return [_als_event(ev) for ev in sorted(gefunden.values(), key=lambda event: event.day)
+                if first_day <= ev.day <= last_day]

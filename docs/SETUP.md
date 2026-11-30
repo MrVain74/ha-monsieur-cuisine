@@ -17,7 +17,7 @@
 ## 1. Install via HACS (custom repository)
 1. HACS → top right **⋮** → **Custom repositories**.
 2. Repository: `https://github.com/MrVain74/ha-monsieur-cuisine`, category **Integration**, add.
-3. In HACS, search for **"Monsieur Cuisine (inoffiziell)"** and **download** it.
+3. In HACS, search for **"Monsieur Cuisine"** and **download** it.
 4. **Restart Home Assistant**.
 
 ## 2. Add the integration
@@ -37,8 +37,7 @@ through without a click.
 
 1. Install the **browser helper** once – guide in
    [`../browser-helper/README.md`](../browser-helper/README.md), about a minute.
-2. In Home Assistant, **Add Integration → Monsieur Cuisine**. First a short notice
-   appears ("Browser helper ready?") – if the helper is running, click **Submit**.
+2. In Home Assistant, choose **Cyprus (English)**. In the browser helper options, save the trusted Home Assistant address shown in the setup form. Return to Home Assistant and click **Submit**.
 3. Now click **Open website** at the bottom and sign in with Lidl: you enter
    **email, password and captcha** yourself.
 4. The helper passes the login code to Home Assistant automatically. The dialog
@@ -46,6 +45,12 @@ through without a click.
 
 The helper may only read redirects from `accounts.lidl.com` and nothing else.
 Your password and captcha stay entirely between you and Lidl.
+
+### Verify a Cyprus account
+
+If you have an existing integration entry, keep it and use **Reconfigure** to select Cyprus. After sign-in, compare a known recipe ingredient and a custom item with the app's shopping list, including their checked status. Open the HA calendar on a date with a known planned recipe. Set the HA time zone to **Asia/Nicosia** if that is your home time zone. An unavailable source indicates a failed read. A successful read with zero items is an empty list.
+
+For an English import, run **monsieur_cuisine.send_recipe** with **dry_run: true** first. A schema.org page or JSON recipe with “30 sec/speed 5” previews a 30-second mixing step. A normal baking instruction stays text. Cups and spoons stay with the ingredient name. New drafts use en-US. Updating an existing recipe retains its stored locale. Source text is imported in its original language. The shopping list and planner are read-only.
 
 ## 4. What you get
 - **Device "Monsieur Cuisine Smart"** with:

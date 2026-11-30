@@ -90,7 +90,8 @@ class Zaehler:
         self.fehler = None
         self.verzoegerung = 0
 
-    async def login_with_code(self, session, code, verifier):
+    async def login_with_code(self, session, code, verifier, *, language):
+        self.language = language
         self.aufrufe.append((code, verifier))
         if self.verzoegerung:
             await asyncio.sleep(self.verzoegerung)
@@ -104,7 +105,7 @@ ZAEHLER = Zaehler()
 
 
 def _load_config_flow():
-    vol = _stub("voluptuous", Schema=lambda *a, **k: None, Required=lambda *a, **k: None)
+    vol = _stub("voluptuous", Schema=lambda *a, **k: None, Required=lambda *a, **k: None, In=lambda values: values)
     _stub("homeassistant")
     _stub("homeassistant.config_entries", ConfigFlow=FakeConfigFlow, ConfigFlowResult=dict,
           ConfigEntry=object)

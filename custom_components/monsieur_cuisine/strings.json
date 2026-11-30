@@ -2,8 +2,11 @@
   "config": {
     "step": {
       "user": {
-        "title": "Browser helper ready?",
-        "description": "**Unofficial** – not affiliated with Lidl, SilverCrest or Tecpal.\n\nSigning in needs the small **browser helper**, once. It catches the sign-in code after the login and hands it over automatically – nothing to copy.\n\n➡️ **[Download & install the browser helper]({helper_link})** (short guide there, about a minute – first time only).\n\n**Is the helper installed and enabled?** Then press **Submit** below – the Lidl sign-in page opens next."
+        "title": "Select account region",
+        "description": "Install the [browser helper]({helper_link}). In its options, save this trusted Home Assistant address: **{ha_origin}**. Select your Lidl account region and press Submit to sign in.",
+        "data": {
+          "region": "Lidl account region"
+        }
       },
       "login": {
         "title": "Sign in with Lidl",
@@ -11,7 +14,14 @@
       },
       "reauth_confirm": {
         "title": "Sign in with Lidl again",
-        "description": "The stored session is no longer valid (e.g. after a password change or a long break). Signing in with Lidl once more restores the connection – your device and all settings stay in place.\n\n**Browser helper active?** Then press **Submit** below – the Lidl sign-in page opens next."
+        "description": "Your session has expired. Check **{ha_origin}** in the [helper options]({helper_link}) and sign in to the same Lidl account again."
+      },
+      "reconfigure": {
+        "title": "Select account region",
+        "description": "Install the [browser helper]({helper_link}). In its options, save this trusted Home Assistant address: **{ha_origin}**. Select your Lidl account region and press Submit to sign in.",
+        "data": {
+          "region": "Lidl account region"
+        }
       }
     },
     "abort": {
@@ -20,7 +30,8 @@
       "cannot_connect": "Could not reach the Monsieur Cuisine cloud. Please try again later.",
       "no_url": "Home Assistant does not know its own address. Please set a URL under Settings → System → Network.",
       "reauth_successful": "Re-authentication successful – the connection is back.",
-      "reauth_account_mismatch": "This sign-in belongs to a different account. Please sign in with the same account that was set up originally."
+      "reauth_account_mismatch": "This sign-in belongs to a different account. Please sign in with the same account that was set up originally.",
+      "reconfigure_successful": "Account region updated."
     }
   },
   "entity": {
@@ -40,7 +51,20 @@
         "name": "Cooking state"
       },
       "device_mode": {
-        "name": "Mode"
+        "name": "Mode",
+        "state": {
+          "off": "Off",
+          "manual": "Manual",
+          "steam": "Steam",
+          "saute": "Sauté",
+          "knead": "Knead",
+          "keep_warm": "Keep warm",
+          "boil": "Boil",
+          "sous_vide": "Sous vide",
+          "defrost": "Defrost",
+          "scale": "Scale",
+          "turbo": "Turbo"
+        }
       },
       "target_temperature": {
         "name": "Target temperature"
@@ -92,6 +116,10 @@
         "dry_run": {
           "name": "Preview only",
           "description": "Do not create anything, just return the detected steps."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
         }
       }
     }

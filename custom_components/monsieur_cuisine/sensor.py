@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DATA_LIVE, DOMAIN, LIVE_MODEL
+from .const import CONF_REGION, DATA_LIVE, DOMAIN, LIVE_MODEL
 from .entity import McLiveEntity
 from .mcbridge.steps import schritt_info
 
@@ -32,7 +32,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
             continue
         entities += [
             McLiveCookState(live, dev_id),
-            McLiveMode(live, dev_id),
+            McLiveMode(live, dev_id, english=entry.data.get(CONF_REGION) == "CY"),
             McLiveTargetTemperature(live, dev_id),
             McLiveSpeed(live, dev_id),
             McLiveRemaining(live, dev_id),
@@ -169,16 +169,26 @@ class McLiveMode(McLiveEntity, SensorEntity):
     vorkommt (124), während Byte 19 klar „kneten" sagte.
     """
 
+    _english_modes = {
+        "aus": "off", "manuell": "manual", "dämpfen": "steam", "braten": "saute",
+        "kneten": "knead", "warmhalten": "keep_warm", "kochen": "boil",
+        "sous-vide": "sous_vide", "auftauen": "defrost", "waage": "scale", "turbo": "turbo",
+    }
     _attr_icon = "mdi:format-list-bulleted-type"
 
-    def __init__(self, live, device_id: str) -> None:
+    def __init__(self, live, device_id: str, *, english: bool = False) -> None:
         super().__init__(live, device_id, "device_mode")
+        self._english = english
+        if english:
+            self._attr_device_class = SensorDeviceClass.ENUM
+            self._attr_options = list(self._english_modes.values())
 
     @property
     def native_value(self) -> str | None:
         if (st := self.status) is None:
             return None
-        return st.device_mode or st.cook_mode
+        mode = st.device_mode or st.cook_mode
+        return self._english_modes.get(mode) if self._english else mode
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

@@ -22,13 +22,14 @@ def _iso_minutes(v: str | None) -> int:
     return int(m.group(1) or 0) * 60 + int(m.group(2) or 0)
 
 
-def _servings(v: Any) -> tuple[int, str]:
+def _servings(v: Any, language: str) -> tuple[int, str]:
+    default_unit = "servings" if language.startswith("en") else "Portionen"
     if isinstance(v, list):
         v = v[0] if v else ""
-    m = re.match(r"\s*(\d+)\s*(.*)", str(v or ""))
+    m = re.match(r"\s*(?:serves?\s+)?(\d+)\s*(.*)", str(v or ""), re.I)
     if not m:
-        return 4, "Portionen"
-    unit = m.group(2).strip() or "Portionen"
+        return 4, default_unit
+    unit = m.group(2).strip() or default_unit
     return int(m.group(1)), unit
 
 
@@ -49,11 +50,13 @@ def _instruction_texts(v: Any) -> Iterable[str]:
                 yield str(t)
 
 
-def from_schema_org(data: dict[str, Any]) -> Recipe:
+def from_schema_org(data: dict[str, Any], *, language: str = "de-DE") -> Recipe:
     """Baut ein Recipe aus einem schema.org/Recipe-Objekt (JSON-LD)."""
-    servings, unit = _servings(data.get("recipeYield"))
+    english = language.startswith("en")
+    servings, unit = _servings(data.get("recipeYield"), language)
     r = Recipe(
-        title=str(data.get("name") or "Rezept")[:80],
+        language=language,
+        title=str(data.get("name") or ("Recipe" if english else "Rezept"))[:80],
         description=str(data.get("description") or "")[:MAX_RECIPE_DESCRIPTION],
         servings=servings,
         serving_unit=unit,
@@ -61,11 +64,11 @@ def from_schema_org(data: dict[str, Any]) -> Recipe:
         ready_in_min=_iso_minutes(data.get("totalTime")) or _iso_minutes(data.get("cookTime")),
     )
     r.groups.append(IngredientGroup(
-        name="Zutaten",
-        ingredients=[parse_ingredient_line(str(x)) for x in data.get("recipeIngredient") or []],
+        name="Ingredients" if english else "Zutaten",
+        ingredients=[parse_ingredient_line(str(x), language=language) for x in data.get("recipeIngredient") or []],
     ))
     for text in _instruction_texts(data.get("recipeInstructions")):
-        r.steps.extend(translate_step(text, r.warnings))
+        r.steps.extend(translate_step(text, r.warnings, language=language))
     _nutrition(r, data.get("nutrition") or {})
     return r
 
@@ -92,11 +95,12 @@ def find_schema_recipe(html: str) -> dict[str, Any] | None:
     return None
 
 
-def from_html(html: str) -> Recipe:
+def from_html(html: str, *, language: str = "de-DE") -> Recipe:
     data = find_schema_recipe(html)
     if data is None:
-        raise ValueError("Kein schema.org-Rezept auf der Seite gefunden")
-    return from_schema_org(data)
+        raise ValueError("No schema.org recipe found on this page" if language.startswith("en")
+                         else "Kein schema.org-Rezept auf der Seite gefunden")
+    return from_schema_org(data, language=language)
 
 
 def _nutrition(r: Recipe, n: dict[str, Any]) -> None:
@@ -115,6 +119,9 @@ def from_simple(title: str, steps: list[str], ingredients: list[dict[str, Any]],
     ingredients: [{"group": "Boden"} | {"name": .., "amount": .., "unit": ..} | {"line": "100 g Mehl"}]
     Ein Eintrag nur mit "group" beginnt eine neue Zutatengruppe.
     """
+    english = kw.get("language", "").startswith("en")
+    if english:
+        kw.setdefault("serving_unit", "servings")
     r = Recipe(title=title[:80], **kw)
     group = None
     for z in ingredients:
@@ -123,14 +130,14 @@ def from_simple(title: str, steps: list[str], ingredients: list[dict[str, Any]],
             r.groups.append(group)
             continue
         if group is None:
-            group = IngredientGroup(name="Zutaten")
+            group = IngredientGroup(name="Ingredients" if english else "Zutaten")
             r.groups.append(group)
         if "line" in z:
-            group.ingredients.append(parse_ingredient_line(z["line"]))
+            group.ingredients.append(parse_ingredient_line(z["line"], language=r.language))
         else:
-            group.ingredients.append(map_ingredient(z["name"], z.get("amount"), z.get("unit")))
+            group.ingredients.append(map_ingredient(z["name"], z.get("amount"), z.get("unit"), language=r.language))
     for text in steps:
-        r.steps.extend(translate_step(text, r.warnings))
+        r.steps.extend(translate_step(text, r.warnings, language=r.language))
     return r
 
 

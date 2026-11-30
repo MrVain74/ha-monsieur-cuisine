@@ -1,7 +1,11 @@
 send_recipe:
   fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine
     url:
-      example: "https://www.chefkoch.de/rezepte/…"
+      example: "https://example.org/recipes/vegetable-soup"
       selector:
         text:
           type: url

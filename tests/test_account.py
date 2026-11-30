@@ -153,3 +153,15 @@ def test_planner_events_ueberspringt_ungueltige():
 def test_planner_events_leer():
     assert planner_events(None) == []
     assert planner_events([]) == []
+
+
+def test_cyprus_list_and_local_planner_labels():
+    listing = {
+        "shoppingListRecipes": [_rezept_eintrag(_zutat(12, "flour", "½", "cup"))],
+        "shoppingListCustomItems": [{"id": 3, "name": "lemons", "amount": 2, "isTicked": True}],
+    }
+    entries = shopping_entries(listing)
+    assert [(e.summary, e.ticked) for e in entries] == [("½ cup flour", False), ("2 lemons", True)]
+    event = planner_event({"id": 4, "plannedTime": "2026-10-25 00:00:00",
+                           "recipe": {"duration": 20}}, "en-US")
+    assert (event.title, event.description, event.day) == ("Recipe", "Duration: 20 min", date(2026, 10, 25))
