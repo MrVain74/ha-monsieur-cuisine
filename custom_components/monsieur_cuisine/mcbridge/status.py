@@ -430,7 +430,8 @@ def _verschmelzen(grund: DeviceLiveStatus, zusatz: DeviceLiveStatus) -> DeviceLi
 
 
 def decode_status(hex_command: str | None = None,
-                  extra_info: str | None = None) -> DeviceLiveStatus:
+                  extra_info: str | None = None,
+                  model: str | None = None) -> DeviceLiveStatus:
     """Baut den Live-Status aus beiden Quellen – ohne je zu werfen.
 
     Reihenfolge: ``extraInfo`` (strukturiert, bevorzugt), danach der Hex-Rahmen
@@ -439,6 +440,7 @@ def decode_status(hex_command: str | None = None,
     woher ein Wert kommt.
     """
     st = DeviceLiveStatus()
+    tlv = None
 
     if extra_info:
         try:
@@ -461,6 +463,15 @@ def decode_status(hex_command: str | None = None,
                 st = _verschmelzen(st, decode_mc3(roh))
         except McStatusError as err:
             st.problems = st.problems + (f"hexCommand: {err}",)
+
+    # Compact (MC0.5): extraInfo trägt nur den letzten Befehl (bleibt nach dem
+    # Ende auf START); den Zustand liefert der TLV-Rahmen. Die Stufe steht dort
+    # ungeteilt (Stufe 1 → Rohwert 1).
+    if model and "MC0.5" in model and tlv is not None:
+        if tlv.command_type:
+            st.command_type = tlv.command_type
+        if tlv.speed_raw is not None:
+            st.speed = float(tlv.speed_raw)
 
     if not st.sources:
         st.problems = st.problems + ("keine verwertbare Quelle",)

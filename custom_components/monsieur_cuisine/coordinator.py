@@ -17,7 +17,7 @@ from homeassistant.util.dt import utcnow
 from .const import (
     ACCOUNT_UPDATE_INTERVAL,
     DOMAIN,
-    LIVE_MODEL,
+    LIVE_MODELS,
     LIVE_RETRY_MAX,
     LIVE_RETRY_START,
     LIVE_STALE_AFTER,
@@ -87,7 +87,7 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return data
 
 
-class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
+class McLiveCoordinator(DataUpdateCoordinator[dict[str, DeviceLiveStatus]]):
     """Live-Status des Geräts – Push über den gRPC-Strom, kein Abrufintervall.
 
     ``loginDeviceStatus`` ist ein Server-Stream: der Dienst schickt bei jeder
@@ -115,6 +115,7 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
         self.device_id: str | None = None
         self.device_model: str | None = None
         self.last_event: datetime | None = None
+        self._last_events: dict[str, datetime] = {}  # pro Gerät
         self._fremde_modelle: set[str] = set()
 
     @callback
@@ -132,12 +133,12 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
                 await self._task
             self._task = None
 
-    @property
-    def stale(self) -> bool:
-        """Kam schon länger nichts mehr? Dann ist der Wert nicht mehr frisch."""
-        if self.last_event is None:
+    def stale(self, device_id: str) -> bool:
+        """Kam von diesem Gerät schon länger nichts mehr? Dann nicht mehr frisch."""
+        last = self._last_events.get(device_id)
+        if last is None:
             return True
-        return utcnow() - self.last_event > LIVE_STALE_AFTER
+        return utcnow() - last > LIVE_STALE_AFTER
 
     async def _laufen(self) -> None:
         wartezeit = LIVE_RETRY_START
@@ -213,31 +214,35 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
         # Enthält modellabhängig Geräte-ID/Rezeptdaten – vor dem Teilen bitte
         # anonymisieren.
         _LOGGER.debug(
-            "MC-Live Rohframe: model=%s connected=%s extraInfo=%s hexCommand=%s",
-            meldung.device_model, meldung.connected,
+            "MC-Live Rohframe: device=%s model=%s connected=%s extraInfo=%s hexCommand=%s",
+            meldung.device_id, meldung.device_model, meldung.connected,
             meldung.extra_info or "", meldung.hex_command or "",
         )
 
         # Modell-Schranke: nur der MC3.0 liefert einen Rahmen, den wir deuten
         # können. Andere Modelle werden einmal gemeldet und dann ignoriert.
         modell = meldung.device_model or ""
-        if modell and LIVE_MODEL not in modell:
+        if modell and not any(m in modell for m in LIVE_MODELS):
             if modell not in self._fremde_modelle:
                 self._fremde_modelle.add(modell)
                 _LOGGER.info(
                     "MC-Live: Modell %s wird übersprungen (gedeutet wird nur %s)",
-                    modell, LIVE_MODEL,
+                    modell, ", ".join(LIVE_MODELS),
                 )
             return
 
-        status = decode_status(meldung.hex_command or None, meldung.extra_info or None)
+        status = decode_status(meldung.hex_command or None, meldung.extra_info or None, modell)
         _LOGGER.debug(
             "MC-Live: Quellen=%s Zustand=%s Ist=%s Ziel=%s Stufe=%s Rest=%s%s",
             status.sources, status.command_type, status.current_temp,
             status.target_temp, status.speed, status.remaining_seconds,
             f" Probleme={status.problems}" if status.problems else "",
         )
-        self.async_set_updated_data(status)
+        geraet = meldung.device_id or self.device_id or ""
+        self._last_events[geraet] = self.last_event
+        daten = dict(self.data or {})
+        daten[geraet] = status
+        self.async_set_updated_data(daten)
         self._rezept_sicherstellen(status)
 
     @callback

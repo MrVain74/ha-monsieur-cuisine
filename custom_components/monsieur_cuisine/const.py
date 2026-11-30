@@ -24,6 +24,8 @@ PLANNER_WINDOW_DAYS = 30
 DATA_LIVE = "live"
 # Nur dieses Modell liefert einen Rahmen, den wir deuten können.
 LIVE_MODEL = "MC3.0"
+# Modelle, deren Live-Status gedeutet wird (MC0.5 = Compact, über extraInfo).
+LIVE_MODELS = ("MC3.0", "MC0.5")
 # Wiederverbinden mit wachsender Wartezeit (Sekunden)
 LIVE_RETRY_START = 5
 LIVE_RETRY_MAX = 300

@@ -58,16 +58,17 @@ class McLiveEntity(CoordinatorEntity[McLiveCoordinator]):
 
     def __init__(self, live: McLiveCoordinator, device_id: str, key: str) -> None:
         super().__init__(live)
+        self._device_id = device_id
         self._attr_unique_id = f"{device_id}_{key}"
         self._attr_translation_key = key
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, device_id)})
 
     @property
     def status(self) -> DeviceLiveStatus | None:
-        return self.coordinator.data
+        return (self.coordinator.data or {}).get(self._device_id)
 
     @property
     def available(self) -> bool:
         # Das Gerät schaltet sich nach dem Kochen selbst ab; dann kommt nichts
         # mehr und der letzte Wert wäre irgendwann irreführend.
-        return self.coordinator.data is not None and not self.coordinator.stale
+        return self.status is not None and not self.coordinator.stale(self._device_id)

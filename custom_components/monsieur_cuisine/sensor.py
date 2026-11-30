@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DATA_LIVE, DOMAIN, LIVE_MODEL
+from .const import DATA_LIVE, DOMAIN, LIVE_MODELS
 from .entity import McLiveEntity
 from .mcbridge.steps import schritt_info
 
@@ -28,7 +28,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
 
     # Live-Werte nur für Geräte, deren Rahmen wir deuten können.
     for dev_id, dev in coordinator.data["devices"].items():
-        if LIVE_MODEL not in (dev.get("modelName") or ""):
+        if not any(m in (dev.get("modelName") or "") for m in LIVE_MODELS):
             continue
         entities += [
             McLiveCookState(live, dev_id),

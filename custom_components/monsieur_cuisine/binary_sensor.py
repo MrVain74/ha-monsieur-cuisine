@@ -7,7 +7,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DATA_LIVE, DOMAIN, LIVE_MODEL
+from .const import DATA_LIVE, DOMAIN, LIVE_MODELS
 from .entity import McDeviceEntity, McLiveEntity
 
 
@@ -20,7 +20,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
         McCloudConnection(coordinator, dev_id) for dev_id in coordinator.data["devices"]
     ]
     for dev_id, dev in coordinator.data["devices"].items():
-        if LIVE_MODEL in (dev.get("modelName") or ""):
+        if any(m in (dev.get("modelName") or "") for m in LIVE_MODELS):
             entities += [McLivePreheat(live, dev_id), McLiveScale(live, dev_id)]
     add(entities)
 
