@@ -1,5 +1,5 @@
 blueprint:
-  name: Monsieur Cuisine – Koch-Benachrichtigungen
+  name: Monsieur Cuisine · Koch-Benachrichtigungen
   description: >
     Schickt eine Push-Mitteilung, wenn das Gerät **von allein** etwas erledigt
     hat: ein Kochschritt ausgelaufen ist, der Vorgang fertig wurde oder die
@@ -7,8 +7,7 @@ blueprint:
 
 
     Standardmäßig meldet es **nur selbsttätige** Ereignisse. Wechselt man selbst
-    am Gerät den Schritt oder bricht ab, kommt keine Mitteilung – man steht ja
-    davor. Erkannt wird das am Vorzustand: Ein ausgelaufener Schritt kommt immer
+    am Gerät den Schritt oder bricht ab, bleibt das Handy still. Erkannt wird das am Vorzustand: Ein ausgelaufener Schritt kommt immer
     aus „running", ein übersprungener aus „step_stop". Am echten Gerät geprüft.
 
 
@@ -67,10 +66,19 @@ blueprint:
           name: Nur melden, wenn das Gerät von allein fertig wurde
           description: >
             Empfohlen. Aus bedeutet: Es wird auch gemeldet, wenn du selbst den
-            Schritt übersprungen oder abgebrochen hast.
+            Schritt übersprungen hast. Ein Abbruch löst keine Fertigmeldung aus.
           default: true
           selector:
             boolean: {}
+        language:
+          name: Sprache der Mitteilung / Notification language
+          default: auto
+          selector:
+            select:
+              options:
+                - {label: "Region (CY English, DE Deutsch)", value: auto}
+                - {label: English, value: en}
+                - {label: Deutsch, value: de}
         bei_schritt:
           name: Wenn ein Schritt ausgelaufen ist
           default: true
@@ -86,7 +94,7 @@ blueprint:
           description: >
             Braucht den Vorheizen-Sensor. Hinweis: Bei Schritten mit einem Ziel
             über dem Siedepunkt (etwa Dampfgaren mit 120 °C) wird sie nie
-            erreicht – dann kommt zu Recht keine Meldung.
+            erreicht. Dann bleibt die Meldung aus.
           default: true
           selector:
             boolean: {}
@@ -99,6 +107,9 @@ variables:
   v_rezept: !input rezept
   v_schritt: !input schritt
   v_dienst: !input dienst
+  v_language: !input language
+  v_en: >-
+    {{ (state_attr(v_kochzustand, 'notification_language') if v_language == 'auto' else v_language) == 'en' }}
   v_nur_selbsttaetig: !input nur_selbsttaetig
   v_bei_schritt: !input bei_schritt
   v_bei_fertig: !input bei_fertig
@@ -113,9 +124,9 @@ variables:
     {% if nr in ['', 'unknown', 'unavailable'] %}
     {% else %}
       {%- set ges = state_attr(v_schritt, 'schritte_gesamt') -%}
-      {{- 'Schritt ' ~ nr ~ (' von ' ~ ges if ges else '') -}}
+      {{- ('Step ' if v_en else 'Schritt ') ~ nr ~ ((' of ' if v_en else ' von ') ~ ges if ges else '') -}}
     {% endif %}
-  # Vorsicht: state_attr gibt None zurück, wenn das Attribut fehlt – ohne
+  # Vorsicht: state_attr gibt None zurück, wenn das Attribut fehlt. ohne
   # diese Absicherung stünde das Wort "None" in der Mitteilung.
   v_schritt_inhalt: >-
     {% set t = state_attr(v_schritt, 'text') if v_schritt else none %}
@@ -133,7 +144,7 @@ triggers:
       - recipe_done
     id: fertig
   # Vorheizen endet = Zieltemperatur erreicht. Die fünf Sekunden sind Absicht:
-  # Bricht man den Schritt ab, geht „Vorheizen" ebenfalls aus – dann ist der
+  # Bricht man den Schritt ab, geht „Vorheizen" ebenfalls aus. Dann ist der
   # Kochzustand nach dieser kurzen Wartezeit nicht mehr „running" und die
   # Bedingung unten greift.
   - trigger: state
@@ -151,7 +162,10 @@ conditions:
       {% else %}
         {%- set an = v_bei_schritt if trigger.id == 'schritt_fertig' else v_bei_fertig -%}
         {%- set vorher = trigger.from_state.state if trigger.from_state else '' -%}
-        {{ (an | bool) and ((not (v_nur_selbsttaetig | bool)) or vorher == 'running') }}
+        {{ (an | bool) and (vorher == 'running'
+           or (trigger.id == 'fertig' and vorher == 'step_done'
+               and trigger.from_state.attributes.get('automatic_step_end', false))
+           or (trigger.id == 'schritt_fertig' and vorher == 'step_stop' and not (v_nur_selbsttaetig | bool))) }}
       {% endif %}
 
 actions:
@@ -166,11 +180,11 @@ actions:
                 {%- set kopf = v_schritt_text | trim -%}
                 {%- set inhalt = v_schritt_inhalt | trim -%}
                 {%- if kopf and inhalt -%}
-                  {{ kopf }} fertig: {{ inhalt }}
+                  {{ kopf }} {{ 'finished' if v_en else 'fertig' }}: {{ inhalt }}
                 {%- elif kopf -%}
-                  {{ kopf }} fertig.
+                  {{ kopf }} {{ 'finished' if v_en else 'fertig' }}.
                 {%- else -%}
-                  Ein Schritt ist fertig.
+                  {{ 'Step finished.' if v_en else 'Ein Schritt ist fertig.' }}
                 {%- endif -%}
       # Der ganze Vorgang ist von allein fertig geworden
       - conditions: "{{ trigger.id == 'fertig' }}"
@@ -180,9 +194,9 @@ actions:
               title: "Monsieur Cuisine"
               message: >-
                 {%- if v_rezeptname -%}
-                  „{{ v_rezeptname }}" ist fertig. 🎉
+                  {{ v_rezeptname }} {{ "is finished." if v_en else "ist fertig." }}
                 {%- else -%}
-                  Fertig – der Kochvorgang ist abgeschlossen. 🎉
+                  {{ "Cooking finished." if v_en else "Der Kochvorgang ist abgeschlossen." }}
                 {%- endif -%}
       # Vorheizen vorbei = Zieltemperatur erreicht, der Schritt-Timer läuft an
       - conditions: "{{ trigger.id == 'temperatur' }}"
@@ -193,7 +207,7 @@ actions:
               message: >-
                 {%- set kopf = v_schritt_text | trim -%}
                 {%- if kopf -%}
-                  Auf Temperatur – {{ kopf }} läuft jetzt.
+                  {{ "Target temperature reached." if v_en else "Zieltemperatur erreicht." }} {{ kopf }} {{ "is running." if v_en else "läuft jetzt." }}
                 {%- else -%}
-                  Auf Temperatur – es geht los.
+                  {{ "Target temperature reached." if v_en else "Zieltemperatur erreicht." }}
                 {%- endif -%}

@@ -50,6 +50,9 @@ def _load_coordinator():
             self.data = None
             self.gesetzt = []
 
+        def async_update_listeners(self):
+            self.gesetzt.append(dict(self.data))
+
         def async_set_updated_data(self, data):
             self.data = data
             self.gesetzt.append(data)

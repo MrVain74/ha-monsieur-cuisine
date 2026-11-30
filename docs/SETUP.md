@@ -17,7 +17,7 @@
 ## 1. Install via HACS (custom repository)
 1. HACS → top right **⋮** → **Custom repositories**.
 2. Repository: `https://github.com/MrVain74/ha-monsieur-cuisine`, category **Integration**, add.
-3. In HACS, search for **"Monsieur Cuisine (inoffiziell)"** and **download** it.
+3. In HACS, search for **"Monsieur Cuisine"** and **download** it.
 4. **Restart Home Assistant**.
 
 ## 2. Add the integration
@@ -37,8 +37,7 @@ through without a click.
 
 1. Install the **browser helper** once – guide in
    [`../browser-helper/README.md`](../browser-helper/README.md), about a minute.
-2. In Home Assistant, **Add Integration → Monsieur Cuisine**. First a short notice
-   appears ("Browser helper ready?") – if the helper is running, click **Submit**.
+2. In Home Assistant, choose **Cyprus (English)**. In the browser helper options, save the trusted Home Assistant address shown in the setup form. Return to Home Assistant and click **Submit**.
 3. Now click **Open website** at the bottom and sign in with Lidl: you enter
    **email, password and captcha** yourself.
 4. The helper passes the login code to Home Assistant automatically. The dialog
@@ -46,6 +45,12 @@ through without a click.
 
 The helper may only read redirects from `accounts.lidl.com` and nothing else.
 Your password and captcha stay entirely between you and Lidl.
+
+### Verify a Cyprus account
+
+If you have an existing integration entry, keep it and use **Reconfigure** to select Cyprus. After sign-in, compare a known recipe ingredient and a custom item with the app's shopping list, including their checked status. Open the HA calendar on a date with a known planned recipe. Set the HA time zone to **Asia/Nicosia** if that is your home time zone. An unavailable source indicates a failed read. A successful read with zero items is an empty list.
+
+For an English import, run **monsieur_cuisine.send_recipe** with **dry_run: true** first. A schema.org page or JSON recipe with “30 sec/speed 5” previews a 30-second mixing step. A normal baking instruction stays text. Cups and spoons stay with the ingredient name. New drafts use en-US. Updating an existing recipe retains its stored locale. Source text is imported in its original language. The planner is read-only.
 
 ## 4. What you get
 - **Device "Monsieur Cuisine Smart"** with:
@@ -58,7 +63,8 @@ Your password and captcha stay entirely between you and Lidl.
   - Diagnostic **Cloud connection** (connected/disconnected).
   - Sensor **Own recipes** (count).
 - **Shopping list** as a to-do list and **Weekly planner** as a calendar from your
-  account (read-only for now).
+  account. Lines can be ticked off and free items deleted; the planner is
+  read-only.
 - **Action "Send recipe to Monsieur Cuisine"** (`monsieur_cuisine.send_recipe`):
   converts a recipe web page (schema.org, e.g. Chefkoch/Mealie) into a device
   recipe with machine steps.
@@ -69,9 +75,12 @@ Your password and captcha stay entirely between you and Lidl.
 - **Dialog stays on "Open website":** The browser helper is not installed or not
   active – without it the code doesn't arrive.
 - **"Connection failed":** Network/cloud not reachable right now – try again later.
-- **Device shows "disconnected":** The Monsieur logs itself off the cloud after a
-  short while (power saving). It is connected while cooking.
+- **Cloud connection shows disconnected while cooking updates arrive.** Compare the time of the last device update with the cloud device-list reading. The two sources update independently.
 
 ## Privacy
 - **No credentials** are stored – only the cloud session tokens (in the HA entry).
   Each user uses their **own account**. The captcha is never bypassed.
+
+## Preview a recipe from the iPhone share sheet
+
+On iOS 17 or later, open Shortcuts and create a shortcut that accepts **URLs** from the share sheet. Add a **Dictionary** with the text key `url` set to the shared URL and the Boolean key `dry_run` set to true. In the Home Assistant **Perform action** step, select your server, choose `monsieur_cuisine.send_recipe`, and use that dictionary for the action data. If several Monsieur Cuisine accounts are loaded, add the chosen account's `config_entry_id`. Use **Show Result** to read the returned preview and warnings. Sharing a recipe this way leaves it available for review before you decide to save a draft. [HA Companion shortcut setup](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/)

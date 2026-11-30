@@ -2,8 +2,11 @@
   "config": {
     "step": {
       "user": {
-        "title": "Browser helper ready?",
-        "description": "**Unofficial** – not affiliated with Lidl, SilverCrest or Tecpal.\n\nSigning in needs the small **browser helper**, once. It catches the sign-in code after the login and hands it over automatically – nothing to copy.\n\n➡️ **[Download & install the browser helper]({helper_link})** (short guide there, about a minute – first time only).\n\n**Is the helper installed and enabled?** Then press **Submit** below – the Lidl sign-in page opens next."
+        "title": "Select account region",
+        "description": "Install the [browser helper]({helper_link}). In its options, save this trusted Home Assistant address: **{ha_origin}**. Select your Lidl account region and press Submit to sign in.",
+        "data": {
+          "region": "Lidl account region"
+        }
       },
       "login": {
         "title": "Sign in with Lidl",
@@ -11,7 +14,14 @@
       },
       "reauth_confirm": {
         "title": "Sign in with Lidl again",
-        "description": "The stored session is no longer valid (e.g. after a password change or a long break). Signing in with Lidl once more restores the connection – your device and all settings stay in place.\n\n**Browser helper active?** Then press **Submit** below – the Lidl sign-in page opens next."
+        "description": "Your session has expired. Check **{ha_origin}** in the [helper options]({helper_link}) and sign in to the same Lidl account again."
+      },
+      "reconfigure": {
+        "title": "Select account region",
+        "description": "Install the [browser helper]({helper_link}). In its options, save this trusted Home Assistant address: **{ha_origin}**. Select your Lidl account region and press Submit to sign in.",
+        "data": {
+          "region": "Lidl account region"
+        }
       }
     },
     "abort": {
@@ -20,13 +30,31 @@
       "cannot_connect": "Could not reach the Monsieur Cuisine cloud. Please try again later.",
       "no_url": "Home Assistant does not know its own address. Please set a URL under Settings → System → Network.",
       "reauth_successful": "Re-authentication successful – the connection is back.",
-      "reauth_account_mismatch": "This sign-in belongs to a different account. Please sign in with the same account that was set up originally."
+      "reauth_account_mismatch": "This sign-in belongs to a different account. Please sign in with the same account that was set up originally.",
+      "reconfigure_successful": "Account region updated."
     }
   },
   "entity": {
     "binary_sensor": {
       "cloud_connection": {
-        "name": "Cloud connection"
+        "name": "Cloud connection",
+        "state_attributes": {
+          "list_status": {
+            "name": "Device list status"
+          },
+          "list_polled_at": {
+            "name": "Device list checked"
+          },
+          "last_usable_at": {
+            "name": "Last device report"
+          },
+          "telemetry_fresh": {
+            "name": "Fresh telemetry"
+          },
+          "last_disconnect_at": {
+            "name": "Last disconnect"
+          }
+        }
       },
       "preheat": {
         "name": "Preheating"
@@ -40,7 +68,20 @@
         "name": "Cooking state"
       },
       "device_mode": {
-        "name": "Mode"
+        "name": "Mode",
+        "state": {
+          "off": "Off",
+          "manual": "Manual",
+          "steam": "Steam",
+          "saute": "Sauté",
+          "knead": "Knead",
+          "keep_warm": "Keep warm",
+          "boil": "Boil",
+          "sous_vide": "Sous vide",
+          "defrost": "Defrost",
+          "scale": "Scale",
+          "turbo": "Turbo"
+        }
       },
       "target_temperature": {
         "name": "Target temperature"
@@ -49,7 +90,7 @@
         "name": "Speed"
       },
       "remaining_time": {
-        "name": "Remaining time"
+        "name": "Step timer"
       },
       "recipe": {
         "name": "Recipe"
@@ -59,6 +100,60 @@
       },
       "own_recipes": {
         "name": "Own recipes"
+      },
+      "recipe_request": {
+        "name": "Recipe request",
+        "state": {
+          "idle": "No request yet",
+          "awaiting_confirmation": "Please confirm on the Smart",
+          "accepted": "Accepted on the Smart",
+          "declined": "Declined on the Smart",
+          "no_reply": "No matching reply",
+          "request_failed": "Request rejected",
+          "delivery_unknown": "Delivery uncertain"
+        }
+      },
+      "kitchen_status": {
+        "name": "Kitchen status",
+        "state": {
+          "prepare": "Preparing",
+          "start": "Started",
+          "running": "Running",
+          "pause": "Paused",
+          "weighing": "Weighing",
+          "preheating": "Preheating",
+          "step_done": "Step finished",
+          "step_stop": "Step stopped",
+          "stop": "Stopped",
+          "recipe_stop": "Recipe stopped",
+          "finished": "Cooking finished"
+        },
+        "state_attributes": {
+          "recipe": {
+            "name": "Recipe"
+          },
+          "step": {
+            "name": "Step"
+          },
+          "steps": {
+            "name": "Total steps"
+          },
+          "instruction": {
+            "name": "Instruction"
+          },
+          "remaining_seconds": {
+            "name": "Remaining time (s)"
+          },
+          "elapsed_seconds": {
+            "name": "Elapsed time (s)"
+          },
+          "direction": {
+            "name": "Direction"
+          },
+          "last_usable_at": {
+            "name": "Last device report"
+          }
+        }
       }
     },
     "todo": {
@@ -89,11 +184,170 @@
           "name": "Existing recipe",
           "description": "ID of one of your recipes to overwrite."
         },
+        "private_cover": {
+          "name": "Private cover photo"
+        },
         "dry_run": {
           "name": "Preview only",
           "description": "Do not create anything, just return the detected steps."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
         }
       }
+    },
+    "open_recipe_on_smart": {
+      "name": "Open on Monsieur Cuisine Smart",
+      "description": "Request a catalogue recipe or one saved privately in your account. Confirm on the Smart while its prompt is visible.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "Use the recipe ID from the catalogue or the saved recipe in My recipes."
+        },
+        "connect_if_needed": {
+          "name": "Connect to Home Assistant if needed",
+          "description": "The Smart has one active remote connection. Switching to Home Assistant ends an active phone connection. The recipe is requested once the connection is confirmed."
+        },
+        "device_id": {
+          "name": "Monsieur Cuisine Smart",
+          "description": "Choose the appliance if the account has several Smart devices."
+        },
+        "config_entry_id": {
+          "name": "Monsieur Cuisine account",
+          "description": "Required when more than one account is loaded."
+        }
+      }
+    },
+    "copy_shopping_list": {
+      "name": "Copy shopping list to a to-do list",
+      "description": "Copies the open lines of the Monsieur Cuisine shopping list into another to-do list (for example a Local To-do list). Repeating it adds nothing twice: a changed quantity updates the existing item, items ticked off there stay ticked off.",
+      "fields": {
+        "target": {
+          "name": "Target list",
+          "description": "A to-do list that can store item descriptions, for example Local To-do."
+        },
+        "include_staples": {
+          "name": "Include staples",
+          "description": "Also copy salt, oil, dried herbs and similar items that are usually at home."
+        },
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Needed only with more than one Monsieur Cuisine account."
+        },
+        "dry_run": {
+          "name": "Preview only",
+          "description": "Report what would be added or updated without changing the list."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Pair Monsieur Cuisine Smart",
+        "description": "On the Smart, open **Settings → Connections**. [Scan the QR code with your phone]({scan_link}). If you already copied the QR text, paste it below.",
+        "data": {
+          "smart_pairing_qr": "Current QR code text"
+        }
+      }
+    },
+    "error": {
+      "invalid_qr": "Unreadable code. Scan the current code on the Smart.",
+      "pair_rejected": "The service declined pairing. Check the Lidl account and scan a fresh code.",
+      "pair_unconfirmed": "Pairing could not be confirmed. Check the appliance and the selected account."
+    },
+    "abort": {
+      "account_unavailable": "The account reloaded or is offline. Reopen configuration."
+    }
+  },
+  "exceptions": {
+    "select_smart": {
+      "message": "Choose a Monsieur Cuisine Smart from this account."
+    },
+    "pair_first": {
+      "message": "Pair this Smart under Settings → Devices & services → Monsieur Cuisine → Configure."
+    },
+    "catalogue_unavailable": {
+      "message": "This recipe could not be opened. Check the recipe ID and that a personal recipe is saved as Private in the selected account."
+    },
+    "await_existing": {
+      "message": "A connection or recipe request is already in progress for this Smart."
+    },
+    "connection_required": {
+      "message": "Select “Connect to Home Assistant if needed” to use Home Assistant as this Smart’s active remote connection."
+    },
+    "connect_rejected": {
+      "message": "The service declined the connection request ({reason})."
+    },
+    "connection_unconfirmed": {
+      "message": "Home Assistant could not confirm an active connection with this Smart. The recipe request was not sent."
+    },
+    "open_rejected": {
+      "message": "The service rejected the recipe request ({reason})."
+    },
+    "delivery_unknown": {
+      "message": "Delivery is uncertain. Check the display on the Smart."
+    },
+    "copy_target_invalid": {
+      "message": "Choose another to-do list as the target."
+    },
+    "copy_target_unsupported": {
+      "message": "This to-do list cannot store item descriptions. Use a Local To-do list."
+    },
+    "shopping_item_unknown": {
+      "message": "This shopping list line changed or cannot be written back. Refresh the list."
+    },
+    "shopping_rename_unsupported": {
+      "message": "Shopping list lines can be ticked off, not renamed."
+    },
+    "shopping_delete_recipe_line": {
+      "message": "A recipe ingredient leaves the list with its recipe: remove the recipe in the Monsieur Cuisine panel (By recipe)."
+    },
+    "shopping_write_failed": {
+      "message": "Monsieur Cuisine did not accept the change. The list was reloaded."
+    },
+    "shopping_list_changed": {
+      "message": "The shopping list changed in the meantime and was reloaded. Check it and tap again."
+    },
+    "shopping_unavailable": {
+      "message": "Shopping list unavailable"
+    },
+    "recipe_page_too_large": {
+      "message": "The recipe page is too large to import."
+    },
+    "recipe_page_unavailable": {
+      "message": "The recipe page could not be loaded."
+    },
+    "planner_unavailable": {
+      "message": "Weekly planner unavailable"
+    },
+    "recipe_list_unavailable": {
+      "message": "Your recipe list could not be loaded. Try searching again."
+    },
+    "draft_changed": {
+      "message": "Refresh your drafts."
+    },
+    "preview_expired": {
+      "message": "Preview the recipe again before saving."
+    },
+    "draft_journal_unavailable": {
+      "message": "Draft recovery is unavailable."
+    },
+    "draft_unknown": {
+      "message": "Check the account for the draft."
+    },
+    "recipe_times_required": {
+      "message": "Add a preparation time and a total time of at least 1 minute (prepTime, totalTime) to the recipe data, then review the changes again."
+    },
+    "recipe_page_not_public": {
+      "message": "Recipe links must point to a public website, not to an address in the home network."
+    },
+    "recipe_data_invalid": {
+      "message": "The recipe data could not be read. Check the recipe page or the JSON."
+    },
+    "recipe_save_failed": {
+      "message": "Saving did not complete. Check the cover photo and My Recipes before saving again."
     }
   }
 }

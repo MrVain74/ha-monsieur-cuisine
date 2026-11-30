@@ -4,6 +4,38 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [Unreleased]
+### Added
+- **Cyprus (English) accounts.** Setup and **Reconfigure** offer Cyprus / English and Germany / German. Cyprus signs in with `country_code=CY` and `language=en-CY` and reads data with `en-US`; Germany keeps `de-DE`.
+- The account locale is used for shopping lists, weekly plans, recipe details and imported drafts.
+- English machine instructions and fractional ingredients are imported from schema.org pages and JSON.
+- With several accounts loaded, the recipe destination is selected explicitly.
+- **Open a recipe on the Smart.** Pair Home Assistant with a Smart by photographing its current QR code (or pasting the QR text) in the integration's **Configure** dialog; the scanner reads dense and off-centre codes and, in compatible browsers, live camera frames. `monsieur_cuisine.open_recipe_on_smart` requests a catalogue recipe or a privately saved one (resolved through its owner's account), checks the paired connection first and waits up to 5 min 30 s for **Open** or **Deny** on the appliance. A **Recipe request** sensor reports the answer.
+- **Recipe panel** (Monsieur Cuisine in the sidebar): search your own recipes, the localized catalogue, community recipes and favourites; select a result and open it on the Smart; follow the kitchen status (current recipe, step and timer) in a compact bar. The shopping list and the weekly planner have their own views (`/mc-recipes/shopping`, `/mc-recipes/planner`).
+- Shopping list view grouped by supermarket aisle or by recipe, with same-named ingredients added up, staples folded into "Probably at home" and bought items into "Done".
+- Weekly planner view: today's dish with picture, ingredients and a start time for a chosen ready time (in Home Assistant's 12/24-hour format), the week as day cards and a summary of dishes, cooking time and items still to buy.
+- **Recipe import review.** `monsieur_cuisine.send_recipe` and the panel preview a link or recipe JSON as machine steps before anything is saved. **Save privately with image** crops a cover photo and saves a new recipe twice, as the manufacturer editor does (the first save stays a draft). English and German category and difficulty identifiers of the respective catalogue are used; a missing preparation time is reported before any upload.
+- Browning instructions with one time and one temperature become a **Roast** step; English recipes keep tablespoons, teaspoons, pinches and punnets as units; imported steps keep the step names of their source.
+- Recipe guides for AI assistants (`skills/monsieur-cuisine-recipes`).
+- Read-only `language_check` panel command that compares account counts across request languages (see HOW-IT-WORKS, issue 4).
+- **Copy the shopping list into a to-do list.** `monsieur_cuisine.copy_shopping_list` (and a control on the panel's shopping view) copies the open lines with their totals into a to-do list that stores descriptions, for example Local To-do. Repeating it adds nothing twice; a line renamed or ticked off in the target list stays that way until its amount changes, then the copied line is updated. `dry_run` reports the plan without writing. Two copies into the same list run one after the other.
+- **Edit the Monsieur Cuisine shopping list from Home Assistant** through the companion app's plain shopping list routes (Android app 1.4.3): ticking a line in the to-do entity or on the panel writes it back, free items can be deleted, and the panel removes a recipe from the list or clears the list after a second tap. Removing and clearing apply only to the account and the list as shown.
+
+### Changed
+- The sign-in confirmation in Home Assistant follows the language of the Lidl account, also when the browser prefers another language.
+- Browser helper 0.3.0 requires a trusted Home Assistant origin. Reload the unpacked copy in Chrome after updating it.
+- Favourites try the route of the manufacturer's favourites page first and the companion app route second; a refusal is logged and retried after ten minutes.
+- When the manufacturer declines a Smart request, the log records its short reason next to the HTTP status and code, without pairing credentials or device identifiers.
+- The panel files are served under a path with the integration version, so browsers load a new panel after an update.
+- The supermarket aisles are assigned by the integration and shared by the panel and the copy. A copy merges same-named lines.
+
+### Fixed
+- Local calendar dates stay correct at midnight and across daylight-saving transitions.
+- A refused JWT refresh (HTTP 400, 401 or 403) now starts reauthentication; a server outage during the refresh is reported as a temporary error instead.
+- The sign-in callback compares its one-time token in constant time.
+- Recipe links reach only public websites: addresses in the home network are refused, also after a redirect (at most three, each checked) and in the connection's own name resolution. Pages are capped at 4 MB and 300 ingredient or step lines and parsed outside the event loop.
+- The recipe search reads at most ten pages of own recipes, the planner calendar at most 400 days per request. A failed setup stops the live connection again. Panel and import errors are translated.
+
 ## [0.4.13] – 2026-10-14
 ### Added
 - **Debug dump of the raw live frame.** With debug logging enabled, every live

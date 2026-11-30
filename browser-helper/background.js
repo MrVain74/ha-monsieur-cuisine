@@ -1,15 +1,4 @@
-// Monsieur Cuisine – HA Login-Helfer
-//
-// Fängt nach dem Lidl-Login die Weiterleitung auf die App-Adresse ab
-// ("lidl-com.monsieur-cuisine.Companion://login/prod?code=…") und übergibt den
-// Anmelde-Code an die Empfangs-Adresse von Home Assistant (steckt im "state").
-//
-// Zuverlässiger Weg: Wir lesen den `Location`-Header der 302-Antwort von
-// accounts.lidl.com (onHeadersReceived). Das feuert immer – auch wenn der
-// Browser die App-Adresse danach nicht öffnen kann. onBeforeRedirect bleibt
-// als zusätzliche Absicherung.
-//
-// Nur Weiterleitungen von accounts.lidl.com werden gelesen. Keine Zugangsdaten.
+import { expectedCallback } from "./origin.mjs";
 
 const SCHEME_PREFIX = "lidl-com.monsieur-cuisine.Companion://login/prod";
 
@@ -19,62 +8,57 @@ function b64urlDecode(s) {
   return atob(s);
 }
 
-function deliver(schemeUrl, tabId, via) {
+// Both browser events may refer to the same request. Store only request IDs.
+const handled = new Set();
+
+async function deliver(schemeUrl, tabId, requestId) {
   const qi = schemeUrl.indexOf("?");
-  if (qi < 0) return false;
+  if (qi < 0 || !Number.isInteger(tabId) || tabId < 0 || schemeUrl.slice(0, qi) !== SCHEME_PREFIX || handled.has(requestId)) return;
   const p = new URLSearchParams(schemeUrl.slice(qi + 1));
   const code = p.get("code");
   const state = p.get("state");
-  if (!code || !state) {
-    console.log("[MC] Weiterleitung ohne code/state:", schemeUrl.slice(0, 60));
-    return false;
-  }
-  let cb;
+  if (!code || !state) return;
+  let callback;
   try {
-    cb = JSON.parse(b64urlDecode(state)).cb;
-  } catch (e) {
-    console.log("[MC] state nicht lesbar:", e);
-    return false;
+    callback = JSON.parse(b64urlDecode(state)).cb;
+  } catch {
+    return;
   }
-  if (!cb || !/^https?:\/\//i.test(cb)) {
-    console.log("[MC] keine gültige HA-Adresse im state:", cb);
-    return false;
+  const { haOrigin } = await chrome.storage.local.get("haOrigin");
+  if (handled.has(requestId)) return;
+  if (handled.size >= 128) handled.delete(handled.values().next().value);
+  handled.add(requestId);
+  const trusted = expectedCallback(haOrigin);
+  if (!trusted || callback !== trusted) {
+    await chrome.runtime.openOptionsPage();
+    return;
   }
-  const target =
-    cb + (cb.includes("?") ? "&" : "?") +
-    "code=" + encodeURIComponent(code) +
-    "&state=" + encodeURIComponent(state);
-  console.log("[MC] Code abgefangen (" + via + ") → sende an HA:", cb, "Tab", tabId);
-  if (typeof tabId === "number" && tabId >= 0) {
-    chrome.tabs.update(tabId, { url: target });
-  } else {
-    chrome.tabs.create({ url: target });
-  }
-  return true;
+  const target = new URL(trusted);
+  target.searchParams.set("code", code);
+  target.searchParams.set("state", state);
+  await chrome.tabs.update(tabId, { url: target.href });
 }
 
-// Zuverlässig: Location-Header der 302-Antwort lesen.
+// Only inspect top-level redirects from the existing Lidl sign-in host.
 chrome.webRequest.onHeadersReceived.addListener(
   (d) => {
     const loc = (d.responseHeaders || []).find(
       (h) => h.name.toLowerCase() === "location"
     );
     if (loc && loc.value && loc.value.indexOf(SCHEME_PREFIX) === 0) {
-      deliver(loc.value, d.tabId, "headers");
+      void deliver(loc.value, d.tabId, d.requestId);
     }
   },
-  { urls: ["https://accounts.lidl.com/*"] },
+  { urls: ["https://accounts.lidl.com/*"], types: ["main_frame"] },
   ["responseHeaders"]
 );
 
-// Absicherung: falls Chrome die Weiterleitung doch als Redirect meldet.
+// Some Chromium versions report the redirect as a separate event.
 chrome.webRequest.onBeforeRedirect.addListener(
   (d) => {
     if (d.redirectUrl && d.redirectUrl.indexOf(SCHEME_PREFIX) === 0) {
-      deliver(d.redirectUrl, d.tabId, "redirect");
+      void deliver(d.redirectUrl, d.tabId, d.requestId);
     }
   },
-  { urls: ["https://accounts.lidl.com/*"] }
+  { urls: ["https://accounts.lidl.com/*"], types: ["main_frame"] }
 );
-
-console.log("[MC] Login-Helfer bereit (v0.2.0)");

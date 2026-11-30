@@ -132,6 +132,15 @@ def test_planner_event_voll():
     assert "https://x/y" in ev.description and "90 min" in ev.description
 
 
+def test_private_recipe_with_placeholder_url_keeps_calendar_details():
+    event = planner_event({"id": 7, "plannedTime": "2026-11-29", "recipe": {
+        "name": "Potato soup", "url": "https://www.monsieur-cuisine.com/en/recipe/null",
+        "duration": 50,
+    }}, "en-US")
+    assert event.title == "Potato soup"
+    assert event.description == "Duration: 50 min"
+
+
 def test_planner_event_ohne_datum_ist_none():
     assert planner_event({"id": 1, "recipe": {"name": "X"}}) is None
 
@@ -153,3 +162,44 @@ def test_planner_events_ueberspringt_ungueltige():
 def test_planner_events_leer():
     assert planner_events(None) == []
     assert planner_events([]) == []
+
+
+def test_cyprus_list_and_local_planner_labels():
+    listing = {
+        "shoppingListRecipes": [_rezept_eintrag(_zutat(12, "flour", "½", "cup"))],
+        "shoppingListCustomItems": [{"id": 3, "name": "lemons", "amount": 2, "isTicked": True}],
+    }
+    entries = shopping_entries(listing)
+    assert [(e.summary, e.ticked) for e in entries] == [("½ cup flour", False), ("2 lemons", True)]
+    event = planner_event({"id": 4, "plannedTime": "2026-10-25 00:00:00",
+                           "recipe": {"duration": 20}}, "en-US")
+    assert (event.title, event.description, event.day) == ("Recipe", "Duration: 20 min", date(2026, 10, 25))
+
+
+def test_category_amounts_and_original_recipe_rows():
+    from mcbridge.account import shopping_groups
+    def onions(i, amount, unit, done=False):
+        return dict(_zutat(i, "onions", amount, unit, ticked=done), systemIngredientId=412)
+    listing = {"shoppingListRecipes": [
+        _rezept_eintrag(onions(1, 400, "g"), onions(2, 90, "g")),
+        _rezept_eintrag(onions(3, "0,05", "kg"), onions(4, "½", "cup"), onions(5, "2", "g", True))]}
+    categories, recipes = shopping_groups(listing)
+    assert [(r.summary, r.ticked) for r in categories[0][1]] == [
+        ("540 g + 1/2 cup onions", False), ("2 g onions", True)]
+    assert [len(rows) for _, rows in recipes] == [2, 3]
+
+
+def test_same_name_with_different_ingredient_ids_is_one_line():
+    from mcbridge.account import shopping_groups
+    listing = {"shoppingListRecipes": [
+        _rezept_eintrag(dict(_zutat(1, "salt", "4", "tsp"), systemIngredientId=7)),
+        _rezept_eintrag(dict(_zutat(2, "Salt", "5", "tsp"), systemIngredientId=8))]}
+    categories, _ = shopping_groups(listing)
+    assert [r.summary for r in categories[0][1]] == ["9 tsp salt"]
+
+
+def test_combined_quantities_for_display():
+    from mcbridge.account import _amount_label
+    assert _amount_label([{}, {}]) == ""
+    assert _amount_label([{"amount":"2","unit":"g"}, {}]) == "2 g + …"
+    assert _amount_label([{"amount":"2","unit":"tsp"}, {"amount":"¼","unit":"tsp"}]) == "2 1/4 tsp"

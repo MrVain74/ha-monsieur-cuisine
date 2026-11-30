@@ -29,6 +29,7 @@ Offene Validierungspunkte (mit echtem Live-Frame zu bestätigen):
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 
 
@@ -78,7 +79,7 @@ class DeviceLiveStatus:
     cook_mode_raw: int | None = None
     state_raw: int | None = None
     command_type: str | None = None
-    is_preheat: bool = False
+    is_preheat: bool | None = None
     target_temp: int | None = None
     temp_unit: str | None = None          # "C" / "F"
     current_temp: int | None = None       # NTC / Ist-Temperatur
@@ -92,7 +93,7 @@ class DeviceLiveStatus:
     total_seconds: int | None = None      # 0x0201[0]
     lid_closed: bool | None = None
     error_code: int | None = None
-    recipe_id: int | None = None
+    recipe_id: int | None = None  # None: omitted, 0: explicitly no recipe
     recipe_name: str | None = None
     recipe_image: str | None = None
     serving_size_id: int | None = None
@@ -107,6 +108,27 @@ class DeviceLiveStatus:
     sources: tuple[str, ...] = ()
     problems: tuple[str, ...] = ()
 
+    @property
+    def usable(self) -> bool:
+        """A decoded observation, including explicit zero or false."""
+        return any(value is not None and value != ""
+                   for key, value in vars(self).items()
+                   if key not in {"tags", "sources", "problems"})
+
+    @property
+    def kitchen_state(self) -> str | None:
+        if self.command_type in {"done", "recipe_done"}:
+            return "finished"
+        if self.command_type in {"step_done", "pause", "stop", "step_stop", "recipe_stop"}:
+            return self.command_type
+        if self.scale_active or self.cook_mode == "waage":
+            return "weighing"
+        if self.is_preheat:
+            return "preheating"
+        if self.command_type in {"prepare", "running", "start"}:
+            return self.command_type
+        return None
+
 
 def extract_main(hex_command: str) -> str:
     """Holt das ``main``-Feld aus dem ``hexCommand``-JSON der gRPC-Antwort.
@@ -119,8 +141,8 @@ def extract_main(hex_command: str) -> str:
         data = json.loads(hex_command)
     except (ValueError, TypeError) as err:
         raise McStatusError("hexCommand ist kein JSON") from err
-    main = data.get("main")
-    if not main:
+    main = data.get("main") if isinstance(data, dict) else None
+    if not isinstance(main, str) or not main:
         raise McStatusError("hexCommand enthält kein 'main'")
     return main
 
@@ -174,7 +196,7 @@ def decode_main(main_hex: str) -> DeviceLiveStatus:
         st.cook_mode = COOK_MODE.get(v[0])
         if len(v) >= 5:
             rid = _u(v[1:5])
-            st.recipe_id = None if rid == 0xFFFFFFFF else rid
+            st.recipe_id = 0 if rid == 0xFFFFFFFF else rid
         if len(v) >= 6:
             st.step_index = v[5]
         if len(v) >= 7:
@@ -297,6 +319,9 @@ def decode_mc3(frame_hex: str) -> DeviceLiveStatus:
             f"MC3.0-Rahmen zu kurz ({len(raw)} Byte, mindestens {MC3_FRAME_MIN_LEN})"
         )
 
+    if not raw.startswith(b"\xaa\x00"):
+        raise McStatusError("unbekannte MC3.0-Startkennung")
+
     st = DeviceLiveStatus(sources=("mc3",))
     st.target_temp = decode_target_temp(raw[MC3_OFF_TARGET_TEMP])
     # Halbstufen: der Rohwert ist das Doppelte der angezeigten Stufe.
@@ -334,6 +359,11 @@ def decode_extra_info(extra_info: str) -> DeviceLiveStatus:
         raise McStatusError("extraInfo ist kein JSON-Objekt")
 
     st = DeviceLiveStatus(sources=("extraInfo",))
+
+    if "command" in d and d["command"] != 1:
+        st.problems = (f"extraInfo command={d['command']} (App wertet nur 1 aus)",)
+        if d["command"] == 2:
+            return st
 
     if isinstance(ct := d.get("commandType"), str) and ct:
         st.command_type = ct.strip().lower()
@@ -381,7 +411,7 @@ def decode_extra_info(extra_info: str) -> DeviceLiveStatus:
                        ("runningTime", "elapsed_seconds"),
                        ("totalTime", "total_seconds")):
         v = d.get(name)
-        if isinstance(v, (int, float)) and v > 0:
+        if ((type(v) is int or (type(v) is float and math.isfinite(v))) and v >= 0):
             setattr(st, ziel, int(v) // 1000)
     if st.is_countdown is False and st.elapsed_seconds is not None:
         st.tick_seconds = st.elapsed_seconds
@@ -393,11 +423,6 @@ def decode_extra_info(extra_info: str) -> DeviceLiveStatus:
             and st.remaining_seconds is not None):
         st.elapsed_seconds = max(st.total_seconds - st.remaining_seconds, 0)
 
-    # Die App deutet die Kochdaten nur bei command == 1 (fe/c.java). Wir
-    # verwerfen nichts, vermerken es aber – sonst rätselt man im Log.
-    if isinstance(v := d.get("command"), int) and v != 1:
-        st.problems = st.problems + (f"extraInfo command={v} (App wertet nur 1 aus)",)
-
     # Rezeptbetrieb: diese Felder schickt der Dienst nur bei ``type == 1``.
     if isinstance(v := d.get("recipeName"), str) and v:
         st.recipe_name = v
@@ -406,7 +431,7 @@ def decode_extra_info(extra_info: str) -> DeviceLiveStatus:
     if isinstance(v := d.get("currentServingSizeId"), int) and v > 0:
         st.serving_size_id = v
 
-    if isinstance(v := d.get("recipeID"), int) and v > 0:
+    if type(v := d.get("recipeID")) is int and v >= 0:
         st.recipe_id = v
     if isinstance(v := d.get("stepIndex"), int):
         st.step_index = v

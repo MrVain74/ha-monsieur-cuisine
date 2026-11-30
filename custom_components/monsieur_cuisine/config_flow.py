@@ -38,6 +38,11 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .const import (
     CALLBACK_PATH,
+    CLOUD_LANGUAGES,
+    CONF_REGION,
+    LEGACY_REGION,
+    LOGIN_LANGUAGES,
+    REGION_LABELS,
     DATA_FLOW_FINISHING,
     CONF_COMPANION_APP_ID,
     CONF_JWT,
@@ -74,7 +79,13 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
     # sonst erzwingt ein Update eine neue Anmeldung.
     VERSION = 2
 
+    @staticmethod
+    def async_get_options_flow(config_entry: ConfigEntry):
+        from .smart_setup import SmartOptionsFlow
+        return SmartOptionsFlow(config_entry)
+
     def __init__(self) -> None:
+        self._region = "CY"
         self._pkce: PkcePair | None = None
         self._code: str | None = None
         # Ergebnis der Code-Einlösung; der Task sorgt dafür, dass sie genau
@@ -86,28 +97,46 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         # wird am Ende dieser Eintrag aufgefrischt statt ein neuer angelegt.
         self._reauth_entry: ConfigEntry | None = None
 
+    def _helper_instructions(self) -> dict[str, str]:
+        try:
+            base = get_url(self.hass, allow_external=True, allow_internal=True)
+        except NoURLAvailableError:
+            base = "?"
+        return {"helper_link": HELPER_LINK, "ha_origin": base}
+
     # --- Hinweis vor dem Login ------------------------------------------------
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Kurzer Hinweis, bevor sich die Lidl-Anmeldung öffnet.
 
         Ohne diesen Schritt sprang HA beim Hinzufügen sofort in den External
         Step und öffnete die Lidl-Seite, bevor der Nutzer überhaupt lesen
-        konnte, dass dafür der Browser-Helfer laufen muss. Der Schritt hat kein
-        Eingabefeld – nur den Hinweis und „Absenden".
+        konnte, dass dafür der Browser-Helfer laufen muss. Die Region des Kontos bestimmt die Sprache für Anmeldung und Cloud.
         """
         # Empfangs-Adresse schon jetzt registrieren – beim allerersten
         # Hinzufügen gibt es noch keinen Config-Entry, also läuft async_setup
         # noch nicht, und der Callback liefe auf 404.
         ensure_views(self.hass)
 
+        return await self._choose_region("user", user_input)
+
+    async def _choose_region(self, step_id: str, user_input: dict | None) -> ConfigFlowResult:
         if user_input is None:
             return self.async_show_form(
-                step_id="user",
-                data_schema=vol.Schema({}),
-                description_placeholders={"helper_link": HELPER_LINK},
+                step_id=step_id,
+                data_schema=vol.Schema({
+                    vol.Required(CONF_REGION, default=self._region): vol.In(REGION_LABELS),
+                }),
+                description_placeholders=self._helper_instructions(),
             )
-
+        self._region = user_input.get(CONF_REGION, self._region)
         return await self.async_step_login()
+
+    async def async_step_reconfigure(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """Change the account region after signing in to the same account."""
+        self._reauth_entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
+        self._region = self._reauth_entry.data.get(CONF_REGION, LEGACY_REGION)
+        ensure_views(self.hass)
+        return await self._choose_region("reconfigure", user_input)
 
     # --- Erneute Anmeldung (Reauth) ------------------------------------------
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
@@ -123,6 +152,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         self._reauth_entry = self.hass.config_entries.async_get_entry(
             self.context["entry_id"]
         )
+        self._region = self._reauth_entry.data.get(CONF_REGION, LEGACY_REGION)
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
@@ -136,7 +166,8 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         ensure_views(self.hass)
         if user_input is None:
             return self.async_show_form(
-                step_id="reauth_confirm", data_schema=vol.Schema({})
+                step_id="reauth_confirm", data_schema=vol.Schema({}),
+                description_placeholders=self._helper_instructions(),
             )
         return await self.async_step_login()
 
@@ -163,7 +194,9 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         if state is None:
             return self.async_abort(reason="no_url")
         return self.async_external_step(
-            step_id="login", url=authorize_url(self._pkce, state=state)
+            step_id="login", url=authorize_url(
+                self._pkce, state=state, country=self._region, language=LOGIN_LANGUAGES[self._region]
+            )
         )
 
     # --- state mit Flow-ID, HA-Empfangsadresse und Token ---------------------
@@ -172,7 +205,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         token = secrets.token_urlsafe(8)
         self.hass.data.setdefault(DOMAIN, {}).setdefault(DATA_FLOW_TOKENS, {})[
             self.flow_id
-        ] = token
+        ] = (token, LOGIN_LANGUAGES[self._region])
         try:
             base = get_url(self.hass, allow_external=True, allow_internal=True)
         except NoURLAvailableError:
@@ -193,8 +226,12 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         """
         if self._login_task is None:
             session = async_get_clientsession(self.hass)
+            identity = {}
+            if self._reauth_entry is not None and (app_id := self._reauth_entry.data.get(CONF_COMPANION_APP_ID)):
+                identity["companion_app_id"] = app_id
             self._login_task = self.hass.async_create_task(
-                login_with_code(session, code, self._pkce.verifier)
+                login_with_code(session, code, self._pkce.verifier, language=CLOUD_LANGUAGES[self._region],
+                                **identity)
             )
         try:
             self._login = await self._login_task
@@ -239,6 +276,7 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         user = result.get("user", {})
         uid = str(user.get("id"))
         data = {
+            CONF_REGION: self._region,
             CONF_JWT: result["jwt"],
             CONF_USER_ID: user.get("id"),
             CONF_COMPANION_APP_ID: result["companion_app_id"],
@@ -255,7 +293,8 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._reauth_entry, data={**self._reauth_entry.data, **data}
             )
             await self.hass.config_entries.async_reload(self._reauth_entry.entry_id)
-            return self.async_abort(reason="reauth_successful")
+            reason = "reconfigure_successful" if self.context["source"] == "reconfigure" else "reauth_successful"
+            return self.async_abort(reason=reason)
 
         await self.async_set_unique_id(uid)
         self._abort_if_unique_id_configured()

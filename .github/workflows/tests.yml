@@ -14,6 +14,34 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install test deps
-        run: pip install pytest aiohttp cryptography
+        run: pip install pytest aiohttp cryptography pyyaml jinja2
       - name: Run tests
         run: python3 -m pytest tests -q
+      - name: Check the browser helper
+        run: node --test tests/browser_helper.test.mjs
+
+  recipe-panel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Exercise the German and English recipe panel
+        run: node --test tests/recipe_panel_browser.cjs
+
+  home-assistant:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install Home Assistant Core
+        run: pip install homeassistant==2026.11.3 grpcio
+      - name: Check account entities and recipe service against a local fixture
+        run: python tests/ha_runtime_smoke.py -v

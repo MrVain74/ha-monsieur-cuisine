@@ -49,7 +49,7 @@ def test_voller_lauf_wird_korrekt_dekodiert():
                    LID_ZU, TICK_297_CD, SETTIME_300)
     s = decode_main(frame)
     assert s.cook_mode == "manuell" and s.cook_mode_raw == 1
-    assert s.recipe_id is None            # FFFFFFFF = keins
+    assert s.recipe_id == 0            # FFFFFFFF = keins
     assert s.command_type == "running" and s.state_raw == 2
     assert s.target_temp == 100 and s.temp_unit == "C"
     assert s.current_temp == 60

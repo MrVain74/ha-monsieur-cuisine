@@ -1,7 +1,36 @@
+open_recipe_on_smart:
+  fields:
+    recipe_id:
+      required: true
+      example: 57325
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    connect_if_needed:
+      default: false
+      selector:
+        boolean:
+    device_id:
+      selector:
+        device:
+          filter:
+            - integration: monsieur_cuisine
+              model: Monsieur Cuisine Smart
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine
+
 send_recipe:
   fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine
     url:
-      example: "https://www.chefkoch.de/rezepte/…"
+      example: "https://example.org/recipes/vegetable-soup"
       selector:
         text:
           type: url
@@ -14,6 +43,28 @@ send_recipe:
           min: 1
           max: 999999999
           mode: box
+    private_cover:
+      selector:
+        object:
+    dry_run:
+      default: false
+      selector:
+        boolean:
+copy_shopping_list:
+  fields:
+    target:
+      required: true
+      selector:
+        entity:
+          domain: todo
+    include_staples:
+      default: false
+      selector:
+        boolean:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: monsieur_cuisine
     dry_run:
       default: false
       selector:

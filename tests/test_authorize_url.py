@@ -63,4 +63,10 @@ def test_pkce_und_pflichtparameter():
 
 def test_land_und_sprache_einstellbar():
     q = _query(authorize_url(new_pkce(), country="AT", language="de-AT"))
-    assert (q["CountryCode"], q["Language"]) == ("AT", "de-AT")
+    assert (q["country_code"], q["language"]) == ("AT", "de-AT")
+
+
+def test_cyprus_english_sign_in_uses_lidl_account_parameters():
+    q = _query(authorize_url(new_pkce(), country="CY", language="en-CY"))
+    assert (q["country_code"], q["language"]) == ("CY", "en-CY")
+    assert "CountryCode" not in q and "Language" not in q

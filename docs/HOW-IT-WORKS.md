@@ -83,8 +83,8 @@ Both are read from the account at a calm interval (every 30 minutes):
 
 - **Shopping list → to-do list.** Two sources in one list: the ingredients of the
   planned recipes and freely added entries. Quantities are taken over as **text**
-  (they may contain fraction glyphs like ½/¼). Read-only for now – checking items
-  off and removing them from Home Assistant will follow (tracked in the issues).
+  (they may contain fraction glyphs like ½/¼). Lines can be ticked off and free
+  items deleted in Home Assistant; the weekly planner stays read-only.
 - **Weekly planner → calendar.** Planned recipes appear as **all-day events** (the
   planner knows only days, no times), with the recipe name as the title and
   link/duration in the description.
@@ -100,16 +100,21 @@ never bypassed.
 
 ## Recipes
 
-The integration converts a recipe (from a web page with schema.org data or as
-JSON) into a Monsieur Cuisine recipe with **machine steps** and creates it in your
-own account (as a draft at first). A recipe published as "private" appears on the
-device but requires a recipe image; uploading the image currently has to be done
-via the website.
+`monsieur_cuisine.send_recipe` converts a schema.org recipe page or Recipe JSON
+into a personal recipe with machine steps. Preview it in Home Assistant, then
+save it as a draft in your Lidl account. Add a picture and save the recipe
+privately in the Monsieur Cuisine web editor.
 
-## What the integration does NOT do
+`monsieur_cuisine.open_recipe_on_smart` asks a paired Smart to display an
+existing catalogue recipe or a recipe saved as **Private** in the selected
+account. Use the recipe ID from its detail page. Home Assistant needs an active connection to that
+Smart. Confirm **Open** on the appliance to see the recipe overview. Home
+Assistant shows the response in **Recipe request**. On the Cyprus Smart the private recipe opened with its title and cover, and HA received the matching acceptance.
 
-- It **sends no control commands** to the device (no start, stop, temperature
-  setting). It only reads the status.
+## Cooking and account access
+
+- Start cooking, change the temperature and operate the motor on the Smart.
+  Home Assistant receives the cooking status over the cloud.
 - It bypasses **no captcha** and stores no credentials in clear text in logs.
 - It talks to **your own account only**, with gentle intervals.
 
@@ -120,5 +125,31 @@ via the website.
 - Actual temperature, lid, weight and error code on the MC3.0: **not available
   via the cloud** (checked on the real device, see above) – only locally on the
   device.
-- Checking off the shopping list and creating planner entries: prepared, not yet
-  active.
+- Checking off the shopping list and deleting free items: active through the
+  companion app's routes. Creating planner entries: not yet active.
+
+### Smart capabilities by region
+
+| Function | Cyprus, English | Germany, German |
+| --- | --- | --- |
+| Open a catalogue or private recipe | Tested on a paired MC Smart, including the cover of a private recipe. | Same HA action and German catalogue locale. A test on a German device is pending. |
+| Read cooking progress | Turbo start and stop, a guided recipe step and scale activity observed on the Smart. | Decoder shared with CY. A simultaneous comparison with the German appliance and phone is pending. |
+| Shopping list and weekly planner | Account data available in the HA to-do list and calendar. | German labels supported. Check the local day and completed items against the paired app for this account. |
+| Dim the appliance display | Firmware 3090, appliance app V2.22.0 shows **Brightness**. **Modern / Classic** sets the manual cooking layout. A system-wide dark theme remains unverified. | Check the display settings on the installed firmware. |
+| Voice control | The C1 manual describes asking for the remaining time and opening a cooking program through a linked Google Home account. Current regional availability is unverified. | The same manual describes these functions. Current regional availability is unverified. |
+
+Start cooking from the appliance after opening a recipe. Opening the recipe, starting a cooking program and changing recipe steps are separate operations. The display and voice functions above refer to the appliance and its manufacturer integrations. [MC Smart C1 manual, display settings](https://manuals.sit-connect.com/public/articlemanual/ac8d0352-2f6c-49dc-80fa-4c7c69527033.pdf#page=23) · [Voice control, chapter 15](https://manuals.sit-connect.com/public/articlemanual/ac8d0352-2f6c-49dc-80fa-4c7c69527033.pdf#page=109)
+
+### Favourites
+
+The recipe search marks favourites when the account's bookmark list can be read. For a Cyprus account with favourites on the manufacturer website, this client received no list: the route of the website's favourites page answered HTTP 500 (HTTP 422 with the website's sort parameters), and the companion app's route answered HTTP 400 with code 90002 "Invalid request header". The search then reports favourites as unavailable and shows every other source. The Home Assistant log names the refused route.
+
+### Account language and upstream issue 4
+
+The Android companion APK 1.4.3 contains separate catalogue search, bookmark detail, account recipe and planner routes. APK strings identify candidate endpoints. A read of the public catalogue for the same query `langos` returned 21 results for en-US, 31 for de-DE and 12 for ro-RO on 30 November 2026. The Romanian result was “Langoși clasici”. Catalogue results alone cannot establish how an individual Romanian account stores its shopping list or plans.
+
+For a read-only comparison in an installed account, an administrator can call the integration WebSocket command `monsieur_cuisine/recipes` with `action: language_check` and the config entry ID in `account`. This requests counts for the same account and local 30-day date range using three different Accept-Language headers. Login and configured region stay the same. A successful Romanian catalogue query does not certify Romanian sign-in. See [upstream report 4](https://github.com/MrVain74/ha-monsieur-cuisine/issues/4).
+
+**Authenticated comparison on a Cyprus account.** With the account, login country and 30-day planner window held constant, own recipes, planner entries and recipes on the shopping list were returned with en-US only; de-DE and ro-RO returned none of them.
+
+The comparison is read-only. It shows a language-dependent server response for these account records. The Romanian reporter can repeat the comparison with their own populated account and a date range containing a known plan. It remains unknown which locale holds their data. A recipe import failure selecting an unrelated boolean from the integration's state has a separate cause.
