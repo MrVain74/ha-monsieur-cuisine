@@ -1,0 +1,125 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Czy wtyczka pomocnicza jest gotowa?",
+        "description": "**Nieoficjalna integracja** – niezwiązana z firmami Lidl, SilverCrest ani Tecpal.\n\nDo zalogowania potrzebna jest jednorazowo mała **wtyczka pomocnicza do przeglądarki**. Po zalogowaniu przechwytuje ona kod logowania i sama przekazuje go do Home Assistanta – niczego nie trzeba kopiować.\n\n➡️ **[Pobierz i zainstaluj wtyczkę]({helper_link})** (na stronie jest krótka instrukcja, zajmuje to około minuty – tylko za pierwszym razem).\n\n**Wtyczka jest zainstalowana i włączona?** Naciśnij poniżej **Zatwierdź** – otworzy się strona logowania Lidla."
+      },
+      "login": {
+        "title": "Zaloguj się kontem Lidl",
+        "description": "Kliknij poniżej **Otwórz stronę internetową** i zaloguj się kontem Lidl (e-mail, hasło i captcha wpisujesz samodzielnie).\n\nWtyczka sama przekaże potem kod logowania – to okno zamknie się **automatycznie**."
+      },
+      "reauth_confirm": {
+        "title": "Zaloguj się ponownie kontem Lidl",
+        "description": "Zapisana sesja wygasła (np. po zmianie hasła lub dłuższej przerwie). Jedno ponowne zalogowanie kontem Lidl przywróci połączenie – urządzenie i wszystkie ustawienia zostaną zachowane.\n\n**Wtyczka w przeglądarce jest włączona?** Naciśnij poniżej **Zatwierdź** – otworzy się strona logowania Lidla."
+      }
+    },
+    "abort": {
+      "already_configured": "To konto jest już skonfigurowane.",
+      "invalid_auth": "Logowanie nie powiodło się. Rozpocznij je ponownie (kod jest ważny tylko przez chwilę).",
+      "cannot_connect": "Nie udało się połączyć z chmurą Monsieur Cuisine. Spróbuj ponownie później.",
+      "no_url": "Home Assistant nie zna własnego adresu. Ustaw adres URL w Ustawienia → System → Sieć.",
+      "reauth_successful": "Ponowne logowanie powiodło się – połączenie zostało przywrócone.",
+      "reauth_account_mismatch": "To logowanie dotyczy innego konta. Zaloguj się tym samym kontem, które zostało pierwotnie skonfigurowane."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "cloud_connection": {
+        "name": "Połączenie z chmurą"
+      },
+      "preheat": {
+        "name": "Podgrzewanie"
+      },
+      "scale": {
+        "name": "Waga"
+      }
+    },
+    "sensor": {
+      "cook_state": {
+        "name": "Stan gotowania",
+        "state": {
+          "prepare": "Gotowy",
+          "start": "Uruchamianie",
+          "running": "Gotowanie",
+          "pause": "Wstrzymano",
+          "resume": "Wznowiono",
+          "stop": "Zatrzymano",
+          "done": "Zakończono",
+          "step_done": "Krok zakończony",
+          "step_stop": "Krok przerwany",
+          "recipe_done": "Przepis ukończony",
+          "turbo": "Turbo",
+          "scale": "Ważenie"
+        }
+      },
+      "device_mode": {
+        "name": "Tryb pracy",
+        "state": {
+          "aus": "Wyłączony",
+          "manuell": "Ręczny",
+          "braten": "Smażenie",
+          "kneten": "Wyrabianie ciasta",
+          "warmhalten": "Utrzymywanie ciepła",
+          "kochen": "Gotowanie",
+          "sous-vide": "Sous-vide",
+          "auftauen": "Rozmrażanie",
+          "waage": "Waga",
+          "turbo": "Turbo"
+        }
+      },
+      "target_temperature": {
+        "name": "Temperatura docelowa"
+      },
+      "speed": {
+        "name": "Prędkość"
+      },
+      "remaining_time": {
+        "name": "Pozostały czas"
+      },
+      "recipe": {
+        "name": "Przepis"
+      },
+      "step": {
+        "name": "Krok"
+      },
+      "own_recipes": {
+        "name": "Własne przepisy"
+      }
+    },
+    "todo": {
+      "shopping_list": {
+        "name": "Lista zakupów"
+      }
+    },
+    "calendar": {
+      "weekly_planner": {
+        "name": "Plan tygodnia"
+      }
+    }
+  },
+  "services": {
+    "send_recipe": {
+      "name": "Wyślij przepis do Monsieur Cuisine",
+      "description": "Zamienia przepis (stronę internetową z danymi schema.org lub JSON) na przepis Monsieur Cuisine z krokami dla urządzenia i zapisuje go na Twoim koncie.",
+      "fields": {
+        "url": {
+          "name": "Adres przepisu",
+          "description": "Strona internetowa z przepisem (schema.org/Recipe, np. Chefkoch, Mealie)."
+        },
+        "recipe": {
+          "name": "Przepis (JSON)",
+          "description": "Obiekt schema.org/Recipe zamiast adresu URL."
+        },
+        "recipe_id": {
+          "name": "Istniejący przepis",
+          "description": "Identyfikator własnego przepisu, który ma zostać nadpisany."
+        },
+        "dry_run": {
+          "name": "Tylko podgląd",
+          "description": "Niczego nie zapisuje, zwraca tylko rozpoznane kroki."
+        }
+      }
+    }
+  }
+}
