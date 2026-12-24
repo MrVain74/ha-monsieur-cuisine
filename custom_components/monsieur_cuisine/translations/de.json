@@ -37,10 +37,36 @@
     },
     "sensor": {
       "cook_state": {
-        "name": "Kochzustand"
+        "name": "Kochzustand",
+        "state": {
+          "prepare": "Bereit",
+          "start": "Start",
+          "running": "Läuft",
+          "pause": "Pause",
+          "resume": "Fortgesetzt",
+          "stop": "Gestoppt",
+          "done": "Fertig",
+          "step_done": "Schritt fertig",
+          "step_stop": "Schritt abgebrochen",
+          "recipe_done": "Rezept fertig",
+          "turbo": "Turbo",
+          "scale": "Wiegen"
+        }
       },
       "device_mode": {
-        "name": "Betriebsart"
+        "name": "Betriebsart",
+        "state": {
+          "aus": "Aus",
+          "manuell": "Manuell",
+          "braten": "Braten",
+          "kneten": "Kneten",
+          "warmhalten": "Warmhalten",
+          "kochen": "Kochen",
+          "sous-vide": "Sous-vide",
+          "auftauen": "Auftauen",
+          "waage": "Waage",
+          "turbo": "Turbo"
+        }
       },
       "target_temperature": {
         "name": "Ziel-Temperatur"

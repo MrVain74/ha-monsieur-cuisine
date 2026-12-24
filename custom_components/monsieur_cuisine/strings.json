@@ -37,10 +37,36 @@
     },
     "sensor": {
       "cook_state": {
-        "name": "Cooking state"
+        "name": "Cooking state",
+        "state": {
+          "prepare": "Ready",
+          "start": "Starting",
+          "running": "Cooking",
+          "pause": "Paused",
+          "resume": "Resuming",
+          "stop": "Stopped",
+          "done": "Finished",
+          "step_done": "Step finished",
+          "step_stop": "Step stopped",
+          "recipe_done": "Recipe finished",
+          "turbo": "Turbo",
+          "scale": "Weighing"
+        }
       },
       "device_mode": {
-        "name": "Mode"
+        "name": "Mode",
+        "state": {
+          "aus": "Off",
+          "manuell": "Manual",
+          "braten": "Searing",
+          "kneten": "Kneading",
+          "warmhalten": "Keep warm",
+          "kochen": "Cooking",
+          "sous-vide": "Sous vide",
+          "auftauen": "Defrosting",
+          "waage": "Scale",
+          "turbo": "Turbo"
+        }
       },
       "target_temperature": {
         "name": "Target temperature"
