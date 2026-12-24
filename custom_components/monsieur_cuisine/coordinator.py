@@ -263,7 +263,7 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
 
     async def _rezept_laden(self, recipe_id: int) -> None:
         try:
-            self.rezept = await self._client.get_recipe(recipe_id)
+            self.rezept = await self._client.get_recipe_for_steps(recipe_id)
         except (McApiError, McAuthError) as err:
             _LOGGER.debug("MC-Live: Rezept %s nicht ladbar: %s", recipe_id, err)
             return
