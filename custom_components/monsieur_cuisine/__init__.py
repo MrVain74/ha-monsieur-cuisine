@@ -109,7 +109,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Live-Status (Push über gRPC). Läuft neben dem regelmäßigen Abruf und
     # darf die Einrichtung nicht aufhalten: schlägt der Strom fehl, bleiben nur
     # die Live-Entitäten unbestimmt.
-    live = McLiveCoordinator(hass, entry, auth, client)
+    live = McLiveCoordinator(hass, entry, auth, client, geraete=coordinator)
+    # Die Verfügbarkeit der Live-Werte hängt auch am Verbindungsstatus.
+    entry.async_on_unload(coordinator.async_add_listener(live.async_update_listeners))
     live.async_start()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {

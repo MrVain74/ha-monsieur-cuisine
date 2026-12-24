@@ -52,7 +52,8 @@ Your password and captcha stay entirely between you and Lidl.
   - **Live cooking status** (MC Smart): cooking state, operating mode, target
     temperature, speed, remaining time, recipe (name/image/ID) and step number,
     plus the binary sensors **Pre-heating** and **Scale active**. While the device
-    is off, the live sensors read "unavailable".
+    is off, the live sensors read "unavailable"; connected but idle, they may read
+    "unknown" until the device sends its next update.
     *(Actual temperature, lid and error code are **not** available via the cloud on
     the MC3.0 – see [How it works](HOW-IT-WORKS.md).)*
   - Diagnostic **Cloud connection** (connected/disconnected).

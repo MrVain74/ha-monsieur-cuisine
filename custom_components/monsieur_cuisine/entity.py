@@ -48,26 +48,28 @@ class McLiveEntity(CoordinatorEntity[McLiveCoordinator]):
     :class:`McDeviceEntity` angelegt hat – die Live-Werte erscheinen also am
     bekannten Gerät und nicht an einem zweiten.
 
-    ``available`` deckt nur den Verbindungsfall ab: Solange überhaupt ein
-    aktueller Live-Status vorliegt, gilt die Entität als verfügbar. Fehlt ein
-    einzelner Wert (etwa die Ist-Temperatur, wenn nicht geheizt wird), liefert
-    die Entität ``None`` – also „unbekannt" statt „nicht verfügbar".
+    ``available`` deckt nur den Verbindungsfall ab: Solange ein aktueller
+    Live-Status vorliegt **oder** das Gerät mit der Cloud verbunden ist, gilt die
+    Entität als verfügbar. Ein ruhendes Gerät schickt nichts (etwa nach einem
+    Neuladen); dann – oder wenn ein einzelner Wert fehlt – liefert die Entität
+    ``None``, also „unbekannt" statt „nicht verfügbar".
     """
 
     _attr_has_entity_name = True
 
     def __init__(self, live: McLiveCoordinator, device_id: str, key: str) -> None:
         super().__init__(live)
+        self._device_id = device_id
         self._attr_unique_id = f"{device_id}_{key}"
         self._attr_translation_key = key
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, device_id)})
 
     @property
     def status(self) -> DeviceLiveStatus | None:
-        return self.coordinator.data
+        # Das Gerät schaltet sich nach dem Kochen selbst ab; dann kommt nichts
+        # mehr und der letzte Wert wäre irgendwann irreführend.
+        return None if self.coordinator.stale else self.coordinator.data
 
     @property
     def available(self) -> bool:
-        # Das Gerät schaltet sich nach dem Kochen selbst ab; dann kommt nichts
-        # mehr und der letzte Wert wäre irgendwann irreführend.
-        return self.coordinator.data is not None and not self.coordinator.stale
+        return self.status is not None or self.coordinator.device_connected(self._device_id)
