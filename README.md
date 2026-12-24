@@ -45,7 +45,7 @@
 | Diagnostic *Cloud connection* (device currently connected to the cloud) | ✅ |
 | Sign-in (Lidl login directly in Home Assistant) | ✅ setup dialog |
 | **Live cooking status** (cooking state, mode, target temperature, speed, remaining time, recipe & step, preheating, scale) | ✅ via the cloud (gRPC push), decoded – for the MC Smart |
-| **Shopping list** as a to-do list, **weekly planner** as a calendar | ✅ read-only (ticking/adding still to come) |
+| **Shopping list** as a to-do list, **weekly planner** as a calendar | ✅ ticking off and deleting own entries (adding still to come) |
 | Save recipe as “private” (shows up on the device) | ⏳ needs image upload – draft for now, add the picture on the website |
 
 ## Entities
@@ -55,7 +55,7 @@ Set up on the device *Monsieur Cuisine*:
 - **Sensors** (live while cooking): cooking state, mode, target temperature, speed, remaining time, recipe, step. Live values are available on the MC Smart; while the device is off they read *unavailable*.
 - **Binary sensors**: preheating, scale active, cloud connection (diagnostic).
 - **Sensor** *Own recipes*: number of your own recipes.
-- **To-do list** *Shopping list* and **calendar** *Weekly planner* from your account (read-only for now).
+- **To-do list** *Shopping list* and **calendar** *Weekly planner* from your account. Shopping list entries can be ticked off and own entries deleted; the planner is read-only.
 
 > The MC Smart sends a **command echo** over the cloud (setpoints, not measurements), so there is **no actual temperature, lid or error-code** value — confirmed by live testing. Those are only available locally at the device.
 

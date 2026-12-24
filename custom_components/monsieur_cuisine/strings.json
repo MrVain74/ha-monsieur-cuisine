@@ -95,5 +95,19 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "shopping_item_unknown": {
+      "message": "This entry is no longer on the shopping list. Please refresh the list."
+    },
+    "shopping_rename_unsupported": {
+      "message": "Entries of the Monsieur Cuisine shopping list cannot be renamed, only ticked off."
+    },
+    "shopping_delete_ingredient": {
+      "message": "Ingredients of a recipe cannot be deleted one by one, only ticked off. To remove them, delete the recipe from the shopping list in the Monsieur Cuisine app."
+    },
+    "shopping_write_failed": {
+      "message": "The Monsieur Cuisine cloud did not accept the change: {error}"
+    }
   }
 }

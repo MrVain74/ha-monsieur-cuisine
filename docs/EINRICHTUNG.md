@@ -60,7 +60,7 @@ und sonst nichts. Passwort und Captcha bleiben vollständig bei dir und bei Lidl
   - Diagnose **Cloud-Verbindung** (verbunden/getrennt).
   - Sensor **Eigene Rezepte** (Anzahl).
 - **Einkaufsliste** als To-do-Liste und **Wochenplaner** als Kalender aus deinem
-  Konto (vorerst nur lesend).
+  Konto. Einträge lassen sich abhaken, eigene auch löschen; der Planer ist nur lesend.
 - **Aktion „Rezept an Monsieur Cuisine senden"** (`monsieur_cuisine.send_recipe`):
   wandelt eine Rezept-Webseite (schema.org, z. B. Chefkoch/Mealie) in ein Gerät-Rezept
   mit Maschinenschritten um.

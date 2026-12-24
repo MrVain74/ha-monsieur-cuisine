@@ -178,5 +178,19 @@ class McClient:
     async def get_shopping_list(self) -> Any:
         return await self._request("GET", "api/v1/users/shoppingList")
 
+    # Schreibwege der Hersteller-App (Android 1.4.3), dokumentiert in PR #10.
+    # Eine einzelne Rezept-Zutat löschen kann die App nicht, nur abhaken.
+    async def tick_recipe_ingredient(self, recipe_item_id: int, item_id: int, ticked: bool) -> None:
+        await self._request(
+            "PATCH", f"api/v1/users/shoppingList/recipes/{recipe_item_id}/ingredients/{item_id}",
+            json={"isTicked": ticked})
+
+    async def tick_custom_item(self, item_id: int, ticked: bool) -> None:
+        await self._request("PATCH", f"api/v1/users/shoppingList/customItems/{item_id}",
+                            json={"isTicked": ticked})
+
+    async def delete_custom_item(self, item_id: int) -> None:
+        await self._request("DELETE", f"api/v1/users/shoppingList/customItems/{item_id}")
+
     async def get_weekly_planner(self, start_ts: int, end_ts: int) -> Any:
         return await self._request("GET", f"api/v1/users/weeklyPlanner/detail/{start_ts}/{end_ts}")

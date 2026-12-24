@@ -80,13 +80,14 @@ Attribut. Die Gesamtzahl hängt an der gewählten Portionsgröße.
 
 ## Einkaufsliste und Wochenplaner
 
-Beide werden in ruhigem Abstand (alle 30 Minuten) aus dem Konto gelesen:
+Beide werden in ruhigem Abstand (alle 5 Minuten und direkt nach einer
+Änderung in Home Assistant) aus dem Konto gelesen:
 
 - **Einkaufsliste → To-do-Liste.** Zwei Quellen in einer Liste: die Zutaten der
   geplanten Rezepte und frei angelegte Einträge. Mengen werden als **Text**
-  übernommen (sie können Bruchzeichen wie ½/¼ enthalten). Vorerst **nur
-  lesend** – das Abhaken und Entfernen in Home Assistant folgt später (in den
-  Issues notiert).
+  übernommen (sie können Bruchzeichen wie ½/¼ enthalten). Jede Zeile lässt
+  sich abhaken, eigene Einträge auch löschen. Eine einzelne Rezept-Zutat kann man
+  nicht löschen – auch die Hersteller-App entfernt nur das ganze Rezept.
 - **Wochenplaner → Kalender.** Geplante Rezepte erscheinen als
   **Ganztagstermine** (der Planer kennt nur Tage, keine Uhrzeiten), mit dem
   Rezeptnamen als Titel und Link/Dauer in der Beschreibung.
@@ -122,5 +123,5 @@ Hochladen des Bildes ist derzeit über die Website nötig.
   Datenformat abgeleitet, aber noch nicht an einem Gerät geprüft.
 - Ist-Temperatur, Deckel, Gewicht und Fehlercode beim MC3.0: **über die Cloud
   nicht verfügbar** (am echten Gerät geprüft, siehe oben) – nur lokal am Gerät.
-- Abhaken der Einkaufsliste und Anlegen von Planer-Einträgen: vorbereitet,
+- Anlegen von Einkaufslisten- und Planer-Einträgen: vorbereitet,
   noch nicht aktiv.

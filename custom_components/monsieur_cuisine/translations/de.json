@@ -95,5 +95,19 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "shopping_item_unknown": {
+      "message": "Dieser Eintrag steht nicht mehr auf der Einkaufsliste. Bitte die Liste aktualisieren."
+    },
+    "shopping_rename_unsupported": {
+      "message": "Einträge der Monsieur-Cuisine-Einkaufsliste lassen sich nicht umbenennen, nur abhaken."
+    },
+    "shopping_delete_ingredient": {
+      "message": "Zutaten eines Rezepts lassen sich nicht einzeln löschen, nur abhaken. Zum Entfernen das Rezept in der Monsieur-Cuisine-App von der Einkaufsliste nehmen."
+    },
+    "shopping_write_failed": {
+      "message": "Die Monsieur-Cuisine-Cloud hat die Änderung nicht angenommen: {error}"
+    }
   }
 }

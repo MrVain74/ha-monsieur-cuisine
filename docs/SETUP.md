@@ -58,7 +58,7 @@ Your password and captcha stay entirely between you and Lidl.
   - Diagnostic **Cloud connection** (connected/disconnected).
   - Sensor **Own recipes** (count).
 - **Shopping list** as a to-do list and **Weekly planner** as a calendar from your
-  account (read-only for now).
+  account. Entries can be ticked off and own entries deleted; the planner is read-only.
 - **Action "Send recipe to Monsieur Cuisine"** (`monsieur_cuisine.send_recipe`):
   converts a recipe web page (schema.org, e.g. Chefkoch/Mealie) into a device
   recipe with machine steps.
