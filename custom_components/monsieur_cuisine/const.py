@@ -30,6 +30,9 @@ LIVE_RETRY_MAX = 300
 # Nach so langer Stille gilt der Live-Status als veraltet (das Gerät schaltet
 # sich selbst ab, dann kommt einfach nichts mehr).
 LIVE_STALE_AFTER = timedelta(minutes=10)
+# Das Gerät trennt sich zwischendurch für Sekundenbruchteile. Ist es so schnell
+# zurück, gelten die letzten Kochdaten weiter; nach längerer Trennung nicht.
+LIVE_RECONNECT_GRACE = timedelta(seconds=30)
 # Kommt so lange keine Meldung, bauen wir den Strom mit frischem Token neu auf.
 # Sicherheitsnetz zusätzlich zum Keepalive: fängt den Fall ab, dass die
 # Verbindung zwar lebt, der Dienst aber nach langer Geräte-Pause nichts mehr
