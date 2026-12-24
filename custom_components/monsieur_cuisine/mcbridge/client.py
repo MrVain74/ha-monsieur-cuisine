@@ -165,6 +165,19 @@ class McClient:
         """
         return (await self._request("GET", f"api/v2/recipes/{recipe_id}"))["recipe"]
 
+    async def get_recipe_for_steps(self, recipe_id: int) -> dict[str, Any]:
+        """Das laufende Rezept – aus dem Katalog oder ein eigenes.
+
+        Eigene (privat gespeicherte) Rezepte kennt der Katalog nicht und
+        antwortet mit HTTP 409; sie liegen unter ``api/v3/auth/user/recipes``.
+        """
+        try:
+            return await self.get_recipe(recipe_id)
+        except McApiError as err:
+            if err.status != 409:
+                raise
+        return await self.get_own_recipe(recipe_id)
+
     async def get_own_recipe(self, recipe_id: int) -> dict[str, Any]:
         return (await self._request("GET", f"api/v3/auth/user/recipes/{recipe_id}"))["recipe"]
 

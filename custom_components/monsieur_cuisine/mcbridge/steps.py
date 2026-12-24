@@ -54,8 +54,12 @@ def schritte_lesen(rezept: dict[str, Any],
 
 
 def schritt_text(schritt: dict[str, Any]) -> str | None:
-    """Text eines Schritts – ``description``, sonst ``name``."""
-    for feld in ("description", "name"):
+    """Text eines Schritts – ``description``, sonst der Titel."""
+    return _erster_text(schritt, "description", "name", "title")
+
+
+def _erster_text(schritt: dict[str, Any], *felder: str) -> str | None:
+    for feld in felder:
         wert = schritt.get(feld)
         if isinstance(wert, str) and wert.strip():
             return " ".join(wert.split())
@@ -101,8 +105,9 @@ def schritt_info(rezept: dict[str, Any] | None, serving_size_id: int | None,
         return info
     if (text := schritt_text(schritt)) is not None:
         info["text"] = text
-    if isinstance(name := schritt.get("name"), str) and name.strip():
-        info["titel"] = " ".join(name.split())
+    # Katalog-Rezepte nennen den Titel ``name``, eigene Rezepte ``title``.
+    if (titel := _erster_text(schritt, "name", "title")) is not None:
+        info["titel"] = titel
     einstellung = schritt.get("deviceSetting")
     if isinstance(einstellung, dict) and isinstance(einstellung.get("mode"), str):
         info["schritt_modus"] = einstellung["mode"]

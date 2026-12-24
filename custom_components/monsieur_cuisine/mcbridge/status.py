@@ -253,6 +253,7 @@ MC3_OFF_REMAIN_SEC = 27
 # NICHT in der Nummerierung des TLV-Tags 0x0200. Deshalb eine zweite Tabelle.
 APP_COOK_MODE = {
     1: "turbo", 3: "manuell", 4: "dämpfen", 5: "braten", 6: "kneten", 17: "waage",
+    122: "reinigen",
 }
 
 
@@ -263,7 +264,7 @@ APP_COOK_MODE = {
 # 5 (kneten) und 0 (nichts gesetzt).
 DEVICE_MODE = {
     0: "aus", 1: "manuell", 3: "dämpfen", 4: "braten", 5: "kneten",
-    6: "warmhalten", 8: "kochen", 9: "sous-vide", 16: "auftauen", 101: "waage",
+    6: "warmhalten", 7: "reinigen", 8: "kochen", 9: "sous-vide", 16: "auftauen", 101: "waage",
 }
 
 MC3_OFF_DIRECTION = 17   # 0 = Rechtslauf, 1 = Linkslauf (Verdacht, s. Befund)
