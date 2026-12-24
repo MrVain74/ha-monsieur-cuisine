@@ -23,6 +23,27 @@
       "reauth_account_mismatch": "Diese Anmeldung gehört zu einem anderen Konto. Bitte mit demselben Konto anmelden, das ursprünglich eingerichtet wurde."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Konto-Daten",
+        "description": "Sprache, unter der Einkaufsliste und Wochenplaner abgelegt sind. Lidl führt je App-Sprache eine eigene Liste – mit der falschen bleibt beides leer. **Automatisch** versucht die Sprache von Home Assistant, dann Deutsch und Englisch.",
+        "data": {
+          "account_language": "Sprache der App"
+        },
+        "data_description": {
+          "account_language": "Bleiben die Listen leer, hier die Sprache wählen, in der die Monsieur-Cuisine-App läuft."
+        }
+      }
+    }
+  },
+  "selector": {
+    "account_language": {
+      "options": {
+        "auto": "Automatisch"
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "cloud_connection": {

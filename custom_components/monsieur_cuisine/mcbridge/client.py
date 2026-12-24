@@ -120,14 +120,15 @@ class McClient:
         self._last_call = 0.0
 
     async def _request(self, method: str, path: str, *, params: dict | None = None,
-                       json: Any = None, retry_auth: bool = True) -> Any:
+                       json: Any = None, retry_auth: bool = True,
+                       language: str | None = None) -> Any:
         wait = MIN_INTERVAL_S - (time.monotonic() - self._last_call)
         if wait > 0:
             await asyncio.sleep(wait)
         self._last_call = time.monotonic()
         headers = {
             "authorization": f"Bearer {await self._auth.token()}",
-            "accept-language": self._language,
+            "accept-language": language or self._language,
             "x-request-id": str(uuid.uuid4()),
             "content-type": "application/json",
             "user-agent": USER_AGENT,
@@ -137,7 +138,8 @@ class McClient:
             body = await resp.json(content_type=None)
         if resp.status == 401 and retry_auth:
             self._auth.access_token = None
-            return await self._request(method, path, params=params, json=json, retry_auth=False)
+            return await self._request(method, path, params=params, json=json, retry_auth=False,
+                                       language=language)
         if resp.status >= 400 or (isinstance(body, dict) and body.get("code") not in (0, None)):
             err = McAuthError if resp.status in (401, 403) else McApiError
             raise err(resp.status, body.get("code") if isinstance(body, dict) else None,
@@ -156,14 +158,15 @@ class McClient:
                   "sortBy[0][direction]": "DESC", "q": query}
         return await self._request("GET", "api/v3/auth/user/recipes", params=params)
 
-    async def get_recipe(self, recipe_id: int) -> dict[str, Any]:
+    async def get_recipe(self, recipe_id: int, language: str | None = None) -> dict[str, Any]:
         """Ein Rezept aus dem Katalog samt Schritten.
 
         Muss **api/v2** sein: ``api/v1/recipes/{id}`` liefert ``servingSizes``
         nur mit ``amount`` und ``id``, also ohne Schritte. Die Sprache steuert
-        der ``accept-language``-Kopf, den ``_request`` setzt.
+        der ``accept-language``-Kopf, den ``_request`` setzt – und sie muss
+        passen: Ein polnisches Rezept liefert unter ``de-DE`` HTTP 404.
         """
-        return (await self._request("GET", f"api/v2/recipes/{recipe_id}"))["recipe"]
+        return (await self._request("GET", f"api/v2/recipes/{recipe_id}", language=language))["recipe"]
 
     async def get_own_recipe(self, recipe_id: int) -> dict[str, Any]:
         return (await self._request("GET", f"api/v3/auth/user/recipes/{recipe_id}"))["recipe"]
@@ -175,8 +178,11 @@ class McClient:
         return (await self._request("PUT", f"api/v3/auth/user/recipes/{recipe_id}", json=payload))["recipe"]
 
     # --- Konto --------------------------------------------------------------
-    async def get_shopping_list(self) -> Any:
-        return await self._request("GET", "api/v1/users/shoppingList")
+    # Beide Listen führt die Cloud je Sprache (siehe locale.py), deshalb hier
+    # wählbar – unabhängig von der Sprache, in der Rezepte angelegt werden.
+    async def get_shopping_list(self, language: str | None = None) -> Any:
+        return await self._request("GET", "api/v1/users/shoppingList", language=language)
 
-    async def get_weekly_planner(self, start_ts: int, end_ts: int) -> Any:
-        return await self._request("GET", f"api/v1/users/weeklyPlanner/detail/{start_ts}/{end_ts}")
+    async def get_weekly_planner(self, start_ts: int, end_ts: int, language: str | None = None) -> Any:
+        return await self._request("GET", f"api/v1/users/weeklyPlanner/detail/{start_ts}/{end_ts}",
+                                   language=language)

@@ -88,6 +88,11 @@ Both are read from the account at a calm interval (every 30 minutes):
 - **Weekly planner → calendar.** Planned recipes appear as **all-day events** (the
   planner knows only days, no times), with the recipe name as the title and
   link/duration in the description.
+- **One list per app language.** The cloud keeps both per language and answers with
+  an empty list – not an error – for any other one. The integration therefore tries
+  the Home Assistant language, then German and English, and stays with the first that
+  has entries. If the lists stay empty, set the app's language under **Configure**
+  (Settings → Devices & Services → Monsieur Cuisine).
 
 ## Sign-in
 

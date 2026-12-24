@@ -12,6 +12,7 @@ höchstens eine Monatsspanne erlaubt.
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
@@ -27,6 +28,8 @@ from .coordinator import McAccountCoordinator
 from .entity import main_device_id
 from .mcbridge.account import PlannerEvent, planner_events
 from .mcbridge.client import McApiError, McClient
+
+_LOGGER = logging.getLogger(__name__)
 
 # Höchste von der API erlaubte Abrufspanne.
 MAX_SPAN = timedelta(days=30)
@@ -77,19 +80,34 @@ class McWeeklyPlanner(CoordinatorEntity[McAccountCoordinator], CalendarEntity):
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
-        """Termine im angefragten Zeitraum, in ≤1-Monats-Scheiben geholt."""
+        """Termine im angefragten Zeitraum.
+
+        Steht die Sprache des Kontos noch nicht fest, zählt die erste, in der es
+        im Zeitraum Einträge gibt (siehe ``McAccountCoordinator.languages``).
+        """
+        for sprache in self.coordinator.languages:
+            if termine := await self._termine(start_date, end_date, sprache):
+                return termine
+        return []
+
+    async def _termine(self, start_date: datetime, end_date: datetime,
+                       sprache: str) -> list[CalendarEvent]:
+        """Termine einer Sprache, in ≤1-Monats-Scheiben geholt."""
         gefunden: dict[str, PlannerEvent] = {}
         start = start_date
         while start < end_date:
             ende = min(start + MAX_SPAN, end_date)
             try:
-                data = await self._client.get_weekly_planner(int(start.timestamp()), int(ende.timestamp()))
-            except McApiError:
+                data = await self._client.get_weekly_planner(
+                    int(start.timestamp()), int(ende.timestamp()), language=sprache)
+            except McApiError as err:
+                _LOGGER.warning("MC-Kalender: Wochenplaner-Abruf fehlgeschlagen: %s", err)
                 break
             for ev in planner_events((data or {}).get("weeklyPlanner")):
                 gefunden[ev.uid] = ev
             start = ende
 
-        s, e = start_date.date(), end_date.date()
-        # Ganztag: Termin überlappt das Fenster, wenn sein Tag im Bereich [s, e) liegt.
-        return [_als_event(ev) for ev in gefunden.values() if s <= ev.day < e]
+        # Ganztag: Termin überlappt das Fenster, wenn sein Tag darin liegt. Das Ende
+        # ist exklusiv – 00:00 gehört zum Vortag, 23:59:59 noch zum selben Tag.
+        s, e = start_date.date(), (end_date - timedelta(microseconds=1)).date()
+        return [_als_event(ev) for ev in gefunden.values() if s <= ev.day <= e]

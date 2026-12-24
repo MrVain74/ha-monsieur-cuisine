@@ -16,7 +16,10 @@ from homeassistant.util.dt import utcnow
 
 from .const import (
     ACCOUNT_UPDATE_INTERVAL,
+    CONF_ACCOUNT_LANGUAGE,
     DOMAIN,
+    LANGUAGE_AUTO,
+    LANGUAGE_SEARCH_INTERVAL,
     LIVE_MODEL,
     LIVE_RETRY_MAX,
     LIVE_RETRY_START,
@@ -27,6 +30,7 @@ from .const import (
 )
 from .mcbridge.client import McApiError, McAuthError, McClient
 from .mcbridge.grpcstatus import GRPC_HOST, DeviceStatus, stream_device_status
+from .mcbridge.locale import language_candidates
 from .mcbridge.status import DeviceLiveStatus, decode_status
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,6 +55,12 @@ class McCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         }
 
 
+def _hat_eintraege(data: dict[str, Any]) -> bool:
+    shopping = data.get("shopping") or {}
+    return bool(shopping.get("shoppingListRecipes") or shopping.get("shoppingListCustomItems")
+                or data.get("planner"))
+
+
 class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Konto-Daten: Einkaufsliste und Wochenplaner-Fenster.
 
@@ -58,17 +68,71 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ein Vorschaufenster (ab heute, ~1 Monat) geholt – für beliebige Zeiträume
     fragt die Kalender-Entität selbst nach (``async_get_events``), denn die API
     erlaubt je Abruf höchstens eine Monatsspanne.
+
+    Die Cloud führt beides **je Sprache**: In der falschen kommt ohne Fehler
+    eine leere Antwort. Ist keine Sprache fest eingestellt, sucht die Automatik
+    die erste, in der etwas steht, und bleibt dabei.
     """
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: McClient) -> None:
         super().__init__(hass, _LOGGER, name=f"{DOMAIN}_account",
                          update_interval=ACCOUNT_UPDATE_INTERVAL, config_entry=entry)
         self.client = client
+        self._gefunden: str | None = None            # von der Automatik gefunden
+        self._letzte_suche: datetime | None = None   # letzter Versuch aller Sprachen
+
+    @property
+    def languages(self) -> list[str]:
+        """Sprachen in Suchreihenfolge; genau eine, wenn sie feststeht."""
+        wahl = self.config_entry.options.get(CONF_ACCOUNT_LANGUAGE, LANGUAGE_AUTO)
+        if wahl != LANGUAGE_AUTO:
+            return [wahl]
+        if self._gefunden:
+            return [self._gefunden]
+        return language_candidates(self.hass.config.language)
+
+    @property
+    def recipe_languages(self) -> list[str]:
+        """Sprachen fürs Nachladen eines Rezepts – die des Kontos zuerst."""
+        return list(dict.fromkeys(self.languages + language_candidates(self.hass.config.language)))
+
+    @callback
+    def async_language_changed(self) -> None:
+        """Nach geänderter Option neu suchen."""
+        self._gefunden = self._letzte_suche = None
 
     async def _async_update_data(self) -> dict[str, Any]:
+        erste = self.languages[0]
+        data = await self._abrufen(erste)
+        if self.config_entry.options.get(CONF_ACCOUNT_LANGUAGE, LANGUAGE_AUTO) != LANGUAGE_AUTO:
+            return data
+        if _hat_eintraege(data):
+            self._gefunden = erste
+            return data
+
+        # Leer – wirklich leer oder nur die falsche Sprache? Selten nachsehen.
+        jetzt = utcnow()
+        if self._letzte_suche and jetzt - self._letzte_suche < LANGUAGE_SEARCH_INTERVAL:
+            return data
+        self._letzte_suche = jetzt
+        for sprache in language_candidates(self.hass.config.language):
+            if sprache == erste:
+                continue
+            try:
+                andere = await self._abrufen(sprache)
+            except UpdateFailed as err:
+                _LOGGER.debug("MC-Konto: Sprache %s nicht abrufbar: %s", sprache, err)
+                continue
+            if _hat_eintraege(andere):
+                _LOGGER.info("MC-Konto: Einträge unter Sprache %s gefunden", sprache)
+                self._gefunden = sprache
+                return andere
+        return data
+
+    async def _abrufen(self, sprache: str) -> dict[str, Any]:
         data: dict[str, Any] = {"shopping": None, "planner": []}
         try:
-            data["shopping"] = await self.client.get_shopping_list()
+            data["shopping"] = await self.client.get_shopping_list(language=sprache)
         except McAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except McApiError as err:
@@ -77,7 +141,8 @@ class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         start = dt_util.start_of_local_day()
         end = start + timedelta(days=PLANNER_WINDOW_DAYS)
         try:
-            planer = await self.client.get_weekly_planner(int(start.timestamp()), int(end.timestamp()))
+            planer = await self.client.get_weekly_planner(
+                int(start.timestamp()), int(end.timestamp()), language=sprache)
             data["planner"] = (planer or {}).get("weeklyPlanner", [])
         except McAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
@@ -101,8 +166,10 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
     """
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, auth: Any,
-                 client: McClient | None = None) -> None:
+                 client: McClient | None = None,
+                 account: McAccountCoordinator | None = None) -> None:
         super().__init__(hass, _LOGGER, name=f"{DOMAIN}_live", config_entry=entry)
+        self._account = account   # kennt die Sprache des Kontos
         self._auth = auth
         # Für das Nachladen der Rezeptschritte; ohne Client bleibt der
         # Schritt-Sensor bei der blanken Nummer.
@@ -262,13 +329,19 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
             )
 
     async def _rezept_laden(self, recipe_id: int) -> None:
-        try:
-            self.rezept = await self._client.get_recipe(recipe_id)
-        except (McApiError, McAuthError) as err:
-            _LOGGER.debug("MC-Live: Rezept %s nicht ladbar: %s", recipe_id, err)
-            return
-        except Exception as err:  # noqa: BLE001 – darf den Strom nie mitnehmen
-            _LOGGER.debug("MC-Live: Rezept %s fehlgeschlagen: %s", recipe_id, err)
+        # Ein Rezept gibt es nur in seiner Sprache, in jeder anderen kommt 404.
+        for sprache in self._account.recipe_languages if self._account else [None]:
+            try:
+                self.rezept = await self._client.get_recipe(recipe_id, language=sprache)
+                break
+            except (McApiError, McAuthError) as err:
+                _LOGGER.debug("MC-Live: Rezept %s (%s) nicht ladbar: %s", recipe_id, sprache, err)
+                if getattr(err, "status", None) != 404:
+                    return
+            except Exception as err:  # noqa: BLE001 – darf den Strom nie mitnehmen
+                _LOGGER.debug("MC-Live: Rezept %s fehlgeschlagen: %s", recipe_id, err)
+                return
+        else:
             return
         _LOGGER.debug("MC-Live: Rezept %s geladen", recipe_id)
         # Entitäten neu zeichnen – der Status selbst hat sich nicht geändert.

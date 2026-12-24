@@ -21,6 +21,7 @@ from .const import (
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
     ATTR_URL,
+    CONF_ACCOUNT_LANGUAGE,
     CONF_COMPANION_APP_ID,
     CONF_JWT,
     CONF_USER_ID,
@@ -106,10 +107,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     account = McAccountCoordinator(hass, entry, client)
     await account.async_refresh()
 
+    # Der Listener meldet sich auch bei jedem erneuerten JWT; neu gelesen wird
+    # nur, wenn sich die Sprache wirklich geändert hat.
+    sprache = entry.options.get(CONF_ACCOUNT_LANGUAGE)
+
+    async def _optionen_geaendert(hass: HomeAssistant, entry: ConfigEntry) -> None:
+        nonlocal sprache
+        if (neu := entry.options.get(CONF_ACCOUNT_LANGUAGE)) != sprache:
+            sprache = neu
+            account.async_language_changed()
+            await account.async_request_refresh()
+
+    entry.async_on_unload(entry.add_update_listener(_optionen_geaendert))
+
     # Live-Status (Push über gRPC). Läuft neben dem regelmäßigen Abruf und
     # darf die Einrichtung nicht aufhalten: schlägt der Strom fehl, bleiben nur
     # die Live-Entitäten unbestimmt.
-    live = McLiveCoordinator(hass, entry, auth, client)
+    live = McLiveCoordinator(hass, entry, auth, client, account=account)
     live.async_start()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {

@@ -23,6 +23,27 @@
       "reauth_account_mismatch": "This sign-in belongs to a different account. Please sign in with the same account that was set up originally."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Account data",
+        "description": "Language the shopping list and weekly planner are stored under. Lidl keeps a separate list per app language – with the wrong one, both stay empty. **Automatic** tries the Home Assistant language, then German and English.",
+        "data": {
+          "account_language": "App language"
+        },
+        "data_description": {
+          "account_language": "Pick the language the Monsieur Cuisine app runs in if the lists stay empty."
+        }
+      }
+    }
+  },
+  "selector": {
+    "account_language": {
+      "options": {
+        "auto": "Automatic"
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "cloud_connection": {
