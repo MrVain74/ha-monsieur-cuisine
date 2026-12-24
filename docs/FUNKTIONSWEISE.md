@@ -90,6 +90,11 @@ Beide werden in ruhigem Abstand (alle 30 Minuten) aus dem Konto gelesen:
 - **Wochenplaner → Kalender.** Geplante Rezepte erscheinen als
   **Ganztagstermine** (der Planer kennt nur Tage, keine Uhrzeiten), mit dem
   Rezeptnamen als Titel und Link/Dauer in der Beschreibung.
+- **Je App-Sprache eine eigene Liste.** Die Cloud führt beides pro Sprache und
+  antwortet in jeder anderen mit einer leeren Liste, nicht mit einem Fehler. Die
+  Integration versucht deshalb die Sprache von Home Assistant, dann Deutsch und
+  Englisch, und bleibt bei der ersten mit Einträgen. Bleibt alles leer, unter
+  **Konfigurieren** die Sprache der App fest einstellen.
 
 ## Anmeldung
 

@@ -19,6 +19,11 @@ ACCOUNT_UPDATE_INTERVAL = timedelta(minutes=30)
 # Wochenplaner-Vorschaufenster (Tage ab heute) für den Zustand des Kalenders.
 # Die API erlaubt höchstens ~1 Monat Spanne, deshalb unter 31 bleiben.
 PLANNER_WINDOW_DAYS = 30
+# Sprache, unter der die Cloud diese Daten führt (Option; siehe mcbridge/locale.py)
+CONF_ACCOUNT_LANGUAGE = "account_language"
+LANGUAGE_AUTO = "auto"
+# Automatik: Ist alles leer, die übrigen Sprachen nur in diesem Abstand versuchen.
+LANGUAGE_SEARCH_INTERVAL = timedelta(hours=1)
 
 # Live-Status über gRPC (Push, kein Abruf-Intervall)
 DATA_LIVE = "live"

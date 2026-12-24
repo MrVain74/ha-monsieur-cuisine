@@ -86,6 +86,13 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         # wird am Ende dieser Eintrag aufgefrischt statt ein neuer angelegt.
         self._reauth_entry: ConfigEntry | None = None
 
+    @staticmethod
+    def async_get_options_flow(config_entry: ConfigEntry):
+        """Optionen (Sprache der Konto-Daten)."""
+        from .options_flow import McOptionsFlow
+
+        return McOptionsFlow(config_entry)
+
     # --- Hinweis vor dem Login ------------------------------------------------
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Kurzer Hinweis, bevor sich die Lidl-Anmeldung öffnet.
