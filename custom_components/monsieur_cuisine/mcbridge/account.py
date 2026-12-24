@@ -24,6 +24,8 @@ class ShoppingEntry:
     uid: str          # "r:<id>" (Rezept-Zutat) oder "c:<id>" (freier Eintrag)
     summary: str      # Menge + Einheit + Name, Leeres weggelassen
     ticked: bool
+    item_id: int | None = None         # ID der Zeile, fürs Zurückschreiben
+    recipe_item_id: int | None = None  # Listen-ID des Rezepts (nur Rezept-Zutaten)
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,8 @@ def shopping_entries(shopping: dict | None) -> list[ShoppingEntry]:
                 uid=f"r:{z.get('id')}",
                 summary=join_text(z.get("amount"), z.get("unit"), name) or name,
                 ticked=bool(z.get("isTicked")),
+                item_id=z.get("id"),
+                recipe_item_id=eintrag.get("id"),
             ))
 
     for c in shopping.get("shoppingListCustomItems") or []:
@@ -66,6 +70,7 @@ def shopping_entries(shopping: dict | None) -> list[ShoppingEntry]:
             uid=f"c:{c.get('id')}",
             summary=join_text(c.get("amount"), name) or name,  # freie Einträge ohne Einheit
             ticked=bool(c.get("isTicked")),
+            item_id=c.get("id"),
         ))
     return entries
 

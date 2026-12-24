@@ -54,7 +54,7 @@ class McCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 class McAccountCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Konto-Daten: Einkaufsliste und Wochenplaner-Fenster.
 
-    Beide ändern sich selten; ein ruhiger Abruf reicht. Der Planer wird nur für
+    Beide kommen nur per Abruf (kein Push). Der Planer wird nur für
     ein Vorschaufenster (ab heute, ~1 Monat) geholt – für beliebige Zeiträume
     fragt die Kalender-Entität selbst nach (``async_get_events``), denn die API
     erlaubt je Abruf höchstens eine Monatsspanne.

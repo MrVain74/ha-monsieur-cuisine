@@ -12,10 +12,10 @@ CONF_REFRESH_TOKEN = "refresh_token"  # alt (v1), nur zur Abwärtskompatibilitä
 
 UPDATE_INTERVAL = timedelta(minutes=15)
 
-# Konto-Daten (Einkaufsliste, Wochenplaner) – ändern sich selten, daher
-# ruhiger Abruf.
+# Konto-Daten (Einkaufsliste, Wochenplaner). Einen Push gibt es dafür nicht;
+# alle 5 Minuten (zwei Abrufe) reicht, damit Änderungen aus der App ankommen.
 DATA_ACCOUNT = "account"
-ACCOUNT_UPDATE_INTERVAL = timedelta(minutes=30)
+ACCOUNT_UPDATE_INTERVAL = timedelta(minutes=5)
 # Wochenplaner-Vorschaufenster (Tage ab heute) für den Zustand des Kalenders.
 # Die API erlaubt höchstens ~1 Monat Spanne, deshalb unter 31 bleiben.
 PLANNER_WINDOW_DAYS = 30

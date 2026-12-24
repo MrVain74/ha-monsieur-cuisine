@@ -79,12 +79,14 @@ total depends on the selected serving size.
 
 ## Shopping list and weekly planner
 
-Both are read from the account at a calm interval (every 30 minutes):
+Both are read from the account at a calm interval (every 5 minutes, and right after
+a change made in Home Assistant):
 
 - **Shopping list → to-do list.** Two sources in one list: the ingredients of the
   planned recipes and freely added entries. Quantities are taken over as **text**
-  (they may contain fraction glyphs like ½/¼). Read-only for now – checking items
-  off and removing them from Home Assistant will follow (tracked in the issues).
+  (they may contain fraction glyphs like ½/¼). Every line can be ticked off;
+  own entries can also be deleted. A single recipe ingredient cannot be deleted –
+  the vendor app only removes the whole recipe.
 - **Weekly planner → calendar.** Planned recipes appear as **all-day events** (the
   planner knows only days, no times), with the recipe name as the title and
   link/duration in the description.
@@ -120,5 +122,5 @@ via the website.
 - Actual temperature, lid, weight and error code on the MC3.0: **not available
   via the cloud** (checked on the real device, see above) – only locally on the
   device.
-- Checking off the shopping list and creating planner entries: prepared, not yet
+- Adding shopping list entries and creating planner entries: prepared, not yet
   active.
